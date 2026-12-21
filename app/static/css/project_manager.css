@@ -1,0 +1,83 @@
+
+
+/* Heading */
+h2, h3 {
+    text-align: center;
+    color: #333;
+    margin-bottom: 20px;
+    text-transform: uppercase;
+    /* bold */
+    font-weight: 600;
+    font-size: 25px;
+}
+
+
+
+.form-group {
+ 
+    margin-bottom: 15px;
+}
+
+label {
+    display: block;
+    font-weight: 600;
+    margin-bottom: 6px;
+    color: #333;
+}
+
+
+
+
+table {
+    margin: 20px auto;
+    width: 80%;
+    border-collapse: collapse;
+    box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
+}
+
+th, td {
+    padding: 15px;
+    font-weight:600;
+    text-align: center;
+    border-bottom: 1px solid #ddd;
+}
+
+th {
+    background-color: #3498db;
+    color:#2C3E50;
+}
+
+
+#projectTable {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+#projectTable th, #projectTable td {
+    border: 1px solid #ddd;
+    padding: 8px;
+    text-align: center;
+}
+
+#projectTable th {
+    background-color: #f2f2f2;
+}
+
+#projectTable tr:nth-child(even) {
+    background-color: #f9f9f9;
+}
+
+#projectTable tr:hover {
+    background-color: #ddd;
+}
+
+.main-project{
+    min-height: 650px;
+}
+.btn-bottom-prject{
+    height: 100%;
+}
+.btn-bottom-prject button{
+    top:30px;
+    display: block;
+}

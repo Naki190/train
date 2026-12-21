@@ -1,0 +1,13 @@
+FROM pytorch/pytorch:2.4.1-cuda12.4-cudnn9-devel
+ENV LD_LIBRARY_PATH=/usr/local/cuda/lib64:$LD_LIBRARY_PATH
+RUN apt-get update
+RUN apt-get install ffmpeg libsm6 libxext6 libzbar-dev python3-dev -y
+RUN apt-get install   cudnn9-cuda-12  -y
+RUN mkdir -p /install
+COPY requirements_docker.txt /install/
+RUN apt-get install -y byobu
+RUN pip install -r /install/requirements_docker.txt
+COPY LabelStudio /LabelStudio
+RUN mkdir -p /data/
+RUN cd /LabelStudio && python3 label_studio/manage.py collectstatic --noinput
+WORKDIR /Training

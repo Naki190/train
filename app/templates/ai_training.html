@@ -1,0 +1,739 @@
+{% extends 'base.html' %}
+{% block body %}
+  <link rel="stylesheet" href="/static/css/ai_training.css" />
+  <link rel="stylesheet" href="/static/css/lib/tabulator.min.css" />
+
+  <script src="/static/js/libs/tabulator.min.js"></script>
+
+  <div class="tab-container animate__animated animate__fadeInDown">
+    <div class="tab-header-container">
+        <ul class="tab-header">
+        <li class="tab-link" data-tab="green-tool" style="color: #8cc268;">Green Tool</li>
+        <li class="tab-link" data-tab="blue-tool" style="color: #3498db;">Blue Tool</li>
+        <li class="tab-link" data-tab="red-tool" style="color: #ff0000">Red Tool</li>
+        <li class="tab-link" data-tab="seg-tool" style="color: #e7662a">Seg Tool</li>
+        <li class="tab-link" data-tab="training-status" style="color:rgb(49, 192, 228);">Training Status</li>
+      </ul>
+    </div>
+    <div class="main-card mb-3 card main-ai-training">
+      <div id="green-tool" class="tab-content card active">
+        <h2 class="text-title-green">Green Tool</h2>
+        <form id="GreenRegisterForm">
+          <div class="main-card card">
+            <div class="card-body">
+              <div class="form-row">
+                <div class="col-md-4">
+                  <div class="position-relative form-group">
+                    <label for="training_name-green-tool">Training Name</label>
+                    <input type="text" class="form-control" id="training_name-green-tool" name="training_name-green-tool" required />
+                  </div>
+                </div>
+                <div class="col-md-4">
+                  <div class="position-relative form-group">
+                    <label for="project_name-green-tool">Project Name</label>
+                    <select id="project_name-green-tool" class="form-control" name="project_name-green-tool" required>
+                    </select>
+                  </div>
+                </div>
+                <div class="col-md-4">
+                  <div class="position-relative form-group">
+                    <label for="training_description-green-tool">Description</label>
+                    <input type="text" class="form-control" id="training_description-green-tool" name="training_description-green-tool" required />
+                  </div>
+                </div>
+                <div class="col-md-4">
+                  <div class="position-relative form-group">
+                    <label for="dataset_id-green-tool">Dataset Name</label>
+                    <select id="dataset_id-green-tool" class="form-control" name="dataset_id-green-tool" required>
+                    </select>
+                  </div>
+                </div>
+                <div class="col-md-4">
+                  <div class="position-relative form-group">
+                    <label for="test_dataset_id-green-tool">Test Dataset Name</label>
+                    <select id="test_dataset_id-green-tool" class="form-control" name="test_dataset_id-green-tool" required>
+                    </select>
+                  </div>
+                </div>
+                <div class="col-md-4">
+                  <div class="position-relative form-group">
+                    <label for="model_name-green-tool">Model Name</label>
+                    <select id="model_name-green-tool" class="form-control" name="model_name-green-tool" required>
+                      <option value="small" selected>Small</option>
+                      <option value="normal">Normal</option>
+                      <option value="large">Large</option>
+                    </select>
+                  </div>
+                </div>
+              </div>
+              <div class="form-row">
+                
+                <div class="col-md-4">
+                  <div class="position-relative form-group">
+                    <label for="num_epochs-green-tool">Num Epochs</label>
+                    <input type="number" class="form-control" id="num_epochs-green-tool" name="num_epochs-green-tool" value="5" required />
+                  </div>
+                </div>
+                <div class="col-md-4">
+                  <div class="position-relative form-group">
+                    <label for="batch_size-green-tool">Batch Size</label>
+                    <select id="batch_size-green-tool" class="form-control" name="batch_size-green-tool" required>
+                      <option value="1">1</option>
+                      <option value="2">2</option>
+                      <option value="4" selected>4</option>
+                      <option value="8">8</option>
+                      <option value="16">16</option>
+                      <option value="32">32</option>
+                      <option value="64">64</option>
+                      <option value="128">128</option>
+                      <option value="256">256</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="col-md-4">
+                  <div class="position-relative form-group">
+                    <label for="optimizer_name-green-tool">Optimizer</label>
+                    <select id="optimizer_name-green-tool" class="form-control" name="optimizer_name-green-tool" required>
+                      <option value="SGD" selected>SGD</option>
+                      <option value="Adam">Adam</option>
+                    </select>
+                  </div>
+                </div>
+              </div>
+              <div class="row row-ai-training">
+                <div class="col-md-6">
+                  <div class="augmentation-slider">
+                    <label class="label-fix" for="split_ratio_train-green-tool">Train</label>
+                    <input type="range" class="green-slider" id="split_ratio_train-green-tool" name="split_ratio_train-green-tool" min="0.05" max="0.95" step="0.01" value="0.8" oninput="updateSplitRatiosGreenTool('train');" />
+                    <output id="split_ratio_train_output-green-tool">0.8</output>
+                  </div>
+                </div>
+                <div class="col-md-6">
+                  <div class="augmentation-slider">
+                    <label class="label-fix" for="split_ratio_validate-green-tool">Validate</label>
+                    <input type="range" class="green-slider" id="split_ratio_validate-green-tool" name="split_ratio_validate-green-tool" min="0.05" max="0.95" step="0.01" value="0.2" oninput="updateSplitRatiosGreenTool('validate');" />
+                    <output id="split_ratio_validate_output-green-tool">0.2</output>
+                  </div>
+                </div>
+                <div class="col-md-6">
+                  <div class="augmentation-slider">
+                    <label for="test_threshold-green-tool">Test threshold</label>
+                    <input type="range"class="green-slider" id="test_threshold-green-tool" name="test_threshold-green-tool" min="0" max="1" step="0.01" value="0.5" oninput="this.nextElementSibling.value = this.value" />
+                    <output id="test_threshold_output-green-tool">0.5</output>
+                  </div>
+                </div>
+                <div class="col-md-6">
+                  <div class="position-relative form-group augmentation-slider mb-0">
+                    <label class="mb-0">Train From</label>
+                    <select id="pretrained_model-green-tool" class="form-control" name="pretrained_model-green-tool">
+                    </select>
+                  </div>
+                </div>
+              </div>
+              <h3 id="toggleAugmentationHeaderGreen"  style="cursor: pointer;">
+                Augmentation
+                <i id="toggleIcon" class="fas fa-chevron-down" style="margin-left: 8px;"></i>
+              </h3>
+              <div id="augmentationContainerGreen" class="augmentation-container" style="display: none; animation: fadeIn 0.7s ease;">
+                <!-- Initially hidden -->
+                <div class="row row-ai-training">
+                  <div class="col-md-6">
+                    <div class="augmentation-slider">
+                      <label for="Flip-green-tool">Flip</label>
+                      <input type="range" class="green-slider" id="Flip-green-tool" name="Flip-green-tool" min="0" max="1" step="0.01" value="0.05" oninput="this.nextElementSibling.value = this.value" />
+                      <output id="Flip_output-green-tool">0.05</output>
+                    </div>
+                  </div>
+                  <div class="col-md-6">
+                    <div class="augmentation-slider">
+                      <label for="Blur-green-tool">Blur</label>
+                      <input type="range" class="green-slider" id="Blur-green-tool" name="Blur-green-tool" min="0" max="1" step="0.01" value="0.05" oninput="this.nextElementSibling.value = this.value" />
+                      <output id="Blur_output-green-tool">0.05</output>
+                    </div>
+                  </div>
+                  <div class="col-md-6">
+                    <div class="augmentation-slider">
+                      <label for="GaussNoise-green-tool">Gauss Noise</label>
+                      <input type="range" class="green-slider" id="GaussNoise-green-tool" name="GaussNoise-green-tool" min="0" max="1" step="0.01" value="0.05" oninput="this.nextElementSibling.value = this.value" />
+                      <output id="GaussNoise_output-green-tool">0.05</output>
+                    </div>
+                  </div>
+                  <div class="col-md-6 col-sm-12 col-xs-12">
+                    <div class="augmentation-slider">
+                      <label for="Defocus-green-tool">Defocus</label>
+                      <input type="range" class="green-slider" id="Defocus-green-tool" name="Defocus-green-tool" min="0" max="1" step="0.01" value="0.05" oninput="this.nextElementSibling.value = this.value" />
+                      <output id="Defocus_output-green-tool">0.05</output>
+                    </div>
+                  </div>
+                  <div class="col-md-6 col-sm-12 col-xs-12">
+                    <div class="augmentation-slider">
+                      <label class="label-fix" for="Brightness-green-tool">Brightness</label>
+                      <input type="range" class="green-slider" id="Brightness-green-tool" name="Brightness-green-tool" min="0" max="1" step="0.01" value="0.05" oninput="this.nextElementSibling.value = this.value" />
+                      <output id="Brightness_output-green-tool">0.05</output>
+                    </div>
+                  </div>
+                  <div class="col-md-6 col-sm-12 col-xs-12">
+                    <div class="augmentation-slider">
+                      <label class="label-fix" for="BrightnessContrast-green-tool">Brightness Contrast</label>
+                      <input type="range" class="green-slider" id="BrightnessContrast-green-tool" name="BrightnessContrast-green-tool" min="0" max="1" step="0.01" value="0.05" oninput="this.nextElementSibling.value = this.value" />
+                      <output id="BrightnessContrast_output-green-tool">0.05</output>
+                    </div>
+                  </div>
+                  <div class="col-lg-4 col-md-6 col-sm-12 col-xs-12">
+                    <div class="augmentation-slider">
+                      <label for="MotionBlur-green-tool">Motion Blur</label>
+                      <input type="range" class="green-slider" id="MotionBlur-green-tool" name="MotionBlur-green-tool" min="0" max="1" step="0.01" value="0.05" oninput="this.nextElementSibling.value = this.value" />
+                      <output id="MotionBlur_output-green-tool">0.05</output>
+                    </div>
+                  </div>
+                  <div class="col-lg-4 col-md-6 col-sm-12 col-xs-12">
+                    <div class="augmentation-slider">
+                      <label for="Downscale-green-tool">Downscale</label>
+                      <input type="range" class="green-slider" id="Downscale-green-tool" name="Downscale-green-tool" min="0" max="1" step="0.01" value="0.05" oninput="this.nextElementSibling.value = this.value" />
+                      <output id="Downscale_output-green-tool">0.05</output>
+                    </div>
+                  </div>
+                  <div class="col-lg-4 col-md-6 col-sm-12 col-xs-12">
+                    <div class="augmentation-slider">
+                      <label for="Rotate-green-tool">Rotate</label>
+                      <input type="range" class="green-slider" id="Rotate-green-tool" name="Rotate-green-tool" min="0" max="1" step="0.01" value="0.05" oninput="this.nextElementSibling.value = this.value" />
+                      <output id="Rotate_output-green-tool">0.05</output>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <h3 id="toggleHeader" style="cursor: pointer;"><!--    Split Ratio
+                  <i id="split_toggleIcon" class="fas fa-chevron-down" style="margin-left: 8px;"></i>    --></h3>
+              <div class="text-center">
+                <button class="submit-btn mt-2 btn green-button" type="submit">Training</button>
+              </div>
+            </div>
+          </div>
+        </form>
+      </div>
+
+      <div id="blue-tool" class="tab-content card">
+        <h2 class="text-title-blue">Blue Tool</h2>
+        <form id="BlueRegisterForm">
+          <div class="main-card card">
+            <div class="card-body">
+              <div class="form-row">
+                <div class="col-md-4">
+                  <div class="position-relative form-group">
+                    <label for="training_name-blue-tool">Training Name</label>
+                    <input type="text" class="form-control" id="training_name-blue-tool" name="training_name-blue-tool" required />
+                  </div>
+                </div>
+                <div class="col-md-4">
+                  <div class="position-relative form-group">
+                    <label for="project_name-blue-tool">Project Name</label>
+                    <select id="project_name-blue-tool" class="form-control" name="project_name-blue-tool" required>  
+                    </select>
+                  </div>
+                </div>
+                <div class="col-md-4">
+                  <div class="position-relative form-group">
+                    <label for="training_description-blue-tool">Description</label>
+                    <input type="text" class="form-control" id="training_description-blue-tool" name="training_description-blue-tool" required />
+                  </div>
+                </div>
+                <div class="col-md-4">
+                  <div class="position-relative form-group">
+                    <label for="dataset_id-blue-tool">Dataset Name</label>
+                    <select id="dataset_id-blue-tool" class="form-control" name="dataset_id-blue-tool" required>
+                    </select>
+                  </div>
+                </div>
+                <div class="col-md-4">
+                  <div class="position-relative form-group">
+                    <label for="test_dataset_id-blue-tool">Test Dataset Name</label>
+                    <select id="test_dataset_id-blue-tool" class="form-control" name="test_dataset_id-blue-tool" required>
+                    </select>
+                  </div>
+                </div>
+                <div class="col-md-4">
+                  <div class="position-relative form-group">
+                    <label for="model_name-blue-tool">Model Name</label>
+                    <select id="model_name-blue-tool" class="form-control" name="model_name-blue-tool" required>
+                      <option value="small" selected>Small</option>
+                      <option value="normal">Normal</option>
+                      <option value="large">Large</option>
+                    </select>
+                  </div>
+                </div>
+              </div>
+              <div class="form-row">
+                <div class="col-md-4">
+                  <div class="position-relative form-group">
+                    <label for="num_epochs-blue-tool">Num Epochs</label>
+                    <input type="number" class="form-control" id="num_epochs-blue-tool" name="num_epochs-blue-tool" value="5" required />
+                  </div>
+                </div>
+                <div class="col-md-4">
+                  <div class="position-relative form-group">
+                    <label for="batch_size-blue-tool">Batch Size</label>
+                    <select id="batch_size-blue-tool" class="form-control" name="batch_size-blue-tool" required>
+                      <option value="1">1</option>
+                      <option value="2">2</option>
+                      <option value="4" selected>4</option>
+                      <option value="8">8</option>
+                      <option value="16">16</option>
+                      <option value="32">32</option>
+                      <option value="64">64</option>
+                      <option value="128">128</option>
+                      <option value="256">256</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="col-md-4">
+                  <div class="position-relative form-group">
+                    <label for="image_size-blue-tool">Image Size</label>
+                    <select id="image_size-blue-tool" class="form-control" name="image_size-blue-tool" required>
+                      <option value="320">320</option>
+                      <option value="480">480</option>
+                      <option value="640"selected>640</option>
+                      <option value="960">960</option>
+                      <option value="1280">1280</option>
+                    </select>
+                  </div>
+                </div>
+              </div>
+              <div class="row row-ai-training">  
+                <div class="col-md-6">
+                  <div class="augmentation-slider">
+                    <label class="mb-0" for="test_threshold-blue-tool">Test threshold</label>
+                    <input type="range" class="blue-slider" id="test_threshold-blue-tool" name="test_threshold-blue-tool" min="0" max="1" step="0.01" value="0.4" oninput="this.nextElementSibling.value = this.value" />
+                    <output id="test_threshold_output-blue-tool">0.4</output>
+                  </div>
+                </div>
+                <div class="col-md-6 ">
+                  <div class="position-relative form-group augmentation-slider mb-0">
+                    <label class="mb-0">Train From</label>
+                    <select id="pretrained_model-blue-tool" class="form-control" name="pretrained_model-blue-tool">
+                    </select>
+                  </div>
+                </div>
+              </div>
+              <h3 id="toggleAugmentationHeaderBlue" style="cursor: pointer;">
+                Augmentation
+                <i id="toggleIcon" class="fas fa-chevron-down" style="margin-left: 8px;"></i>
+              </h3>
+              <div id="augmentationContainerBlue" class="augmentation-container" style="display: none; animation: fadeIn 0.7s ease;">
+                <!-- Initially hidden -->
+                <div class="row">
+                  <div class="col-md-6">
+                    <div class="augmentation-slider">
+                      <label for="Degree-blue-tool">Degree</label>
+                      <input type="range" class="blue-slider" id="Degree-blue-tool" name="Degree-blue-tool" min="0" max="30" step="1" value="10" oninput="this.nextElementSibling.value = this.value" />
+                      <output id="Degree_output-blue-tool">3</output>
+                    </div>
+                  </div>
+                  <div class="col-md-6">
+                    <div class="augmentation-slider">
+                      <label for="Shear-blue-tool">Shear</label>
+                      <input type="range" class="blue-slider" id="Shear-blue-tool" name="Shear-blue-tool" min="0" max="5" step="0.1" value="2" oninput="this.nextElementSibling.value = this.value" />
+                      <output id="Shear_output-blue-tool">2</output>
+                    </div>
+                  </div>
+                  <div class="col-md-6">
+                    <div class="augmentation-slider">
+                      <label for="Translate-blue-tool">Translate</label>
+                      <input type="range" class="blue-slider" id="Translate-blue-tool" name="Translate-blue-tool" min="0" max="0.5" step="0.01" value="0.1" oninput="this.nextElementSibling.value = this.value" />
+                      <output id="Translate_output-blue-tool">0.1</output>
+                    </div>
+                  </div>
+                  
+                  <div class="col-md-6">
+                    <div class="augmentation-slider">
+                      <label for="Flip-blue-tool">Flip</label>
+                        <input type="range" class="blue-slider" id="Flip-blue-tool" name="Flip-blue-tool" min="0" max="1" step="0.01" value="0.5" oninput="this.nextElementSibling.value = this.value" />
+                      <output id="Flip_output-blue-tool">0.5</output>
+                    </div>
+                  </div>
+                  <div class="col-md-6">
+                    <div class="augmentation-slider">
+                      <label for="Mixup-blue-tool">Mixup</label>
+                      <input type="range" class="blue-slider" id="Mixup-blue-tool" name="Mixup-blue-tool" min="0" max="1" step="0.01" value="0.5" oninput="this.nextElementSibling.value = this.value" />
+                      <output id="Mixup_output-blue-tool">0.5</output>
+                    </div>
+                  </div>
+                  <div class="col-md-6">
+                    <div class="augmentation-slider">
+                      <label for="Mosaic-blue-tool">Mosaic</label>
+                      <input type="range" class="blue-slider" id="Mosaic-blue-tool" name="Mosaic-blue-tool" min="0" max="1" step="0.05" value="0.5" oninput="this.nextElementSibling.value = this.value" />
+                      <output id="Mosaic_output-blue-tool">0.5</output>
+                    </div>
+                  </div>
+                 
+                </div>
+              </div>
+              <h3 id="toggleHeader" style="cursor: pointer;">
+              <div class="text-center">
+                <button class="submit-btn mt-2 btn blue-button" type="submit">Training</button>
+              </div>
+            </div>
+          </div>
+        </form>
+      </div>
+
+      <div id="red-tool" class="tab-content card">
+        <h2 class="text-title-red">red Tool</h2>
+        <form id="RedRegisterForm">
+          <div class="main-card card">
+            <div class="card-body">
+              <div class="form-row">
+                <div class="col-md-4">
+                  <div class="position-relative form-group">
+                    <label for="training_name-red-tool">Training Name</label>
+                    <input type="text" class="form-control" id="training_name-red-tool" name="training_name-red-tool" required />
+                  </div>
+                </div>
+                <div class="col-md-4">
+                  <div class="position-relative form-group">
+                    <label for="project_name-red-tool">Project Name</label>
+                    <select id="project_name-red-tool" class="form-control" name="project_name-red-tool" required>  
+                    </select>
+                  </div>
+                </div>
+                <div class="col-md-4">
+                  <div class="position-relative form-group">
+                    <label for="training_description-red-tool">Description</label>
+                    <input type="text" class="form-control" id="training_description-red-tool" name="training_description-red-tool" required />
+                  </div>
+                </div>
+                <div class="col-md-4">
+                  <div class="position-relative form-group">
+                    <label for="dataset_id-red-tool">Dataset Name</label>
+                    <select id="dataset_id-red-tool" class="form-control" name="dataset_id-red-tool" required>
+                    </select>
+                  </div>
+                </div>
+                <div class="col-md-4">
+                  <div class="position-relative form-group">
+                    <label for="test_dataset_id-red-tool">Test Dataset Name</label>
+                    <select id="test_dataset_id-red-tool" class="form-control" name="test_dataset_id-red-tool" required>
+                    </select>
+                  </div>
+                </div>
+                <div class="col-md-4">
+                  <div class="position-relative form-group">
+                    <label for="model_name-red-tool">Model Name</label>
+                    <select id="model_name-red-tool" class="form-control" name="model_name-red-tool" required>
+                      <option value="small" selected>Small</option>
+                      <option value="normal">Normal</option>
+                      <option value="large">Large</option>
+                    </select>
+                  </div>
+                </div>
+              </div>
+              <div class="form-row">
+                <div class="col-md-4">
+                  <div class="position-relative form-group">
+                    <label for="num_epochs-red-tool">Num Epochs</label>
+                    <input type="number" class="form-control" id="num_epochs-red-tool" name="num_epochs-red-tool" value="5" required />
+                  </div>
+                </div>
+                <div class="col-md-4">
+                  <div class="position-relative form-group">
+                    <label for="batch_size-red-tool">Batch Size</label>
+                    <select id="batch_size-red-tool" class="form-control" name="batch_size-red-tool" required>
+                      <option value="1">1</option>
+                      <option value="2">2</option>
+                      <option value="4" selected>4</option>
+                      <option value="8">8</option>
+                      <option value="16">16</option>
+                      <option value="32">32</option>
+                      <option value="64">64</option>
+                      <option value="128">128</option>
+                      <option value="256">256</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="col-md-4">
+                  <div class="position-relative form-group">
+                    <label for="image_size-red-tool">Image Size</label>
+                    <select id="image_size-red-tool" class="form-control" name="image_size-red-tool" required>
+                      <option value="320">320</option>
+                      <option value="480">480</option>
+                      <option value="640"selected>640</option>
+                      <option value="960">960</option>
+                      <option value="1280">1280</option>
+                    </select>
+                  </div>
+                </div>
+              </div>
+              <div class="row row-ai-training">
+                <div class="col-md-6">
+                  <div class="augmentation-slider">
+                    <label class="mb-0" for="test_threshold-red-tool">Test threshold</label>
+                    <input type="range" class="red-slider" id="test_threshold-red-tool" name="test_threshold-red-tool" min="0" max="1" step="0.01" value="0.4" oninput="this.nextElementSibling.value = this.value" />
+                    <output id="test_threshold_output-red-tool">0.4</output>
+                  </div>
+                </div>
+                <div class="col-md-6">
+                  <div class="position-relative form-group augmentation-slider mb-0">
+                    <label class="mb-0">Train From</label>
+                    <select id="pretrained_model-red-tool" class="form-control" name="pretrained_model-red-tool">
+                    </select>
+                  </div>
+                </div>
+              </div>
+              <h3 id="toggleAugmentationHeaderRed" style="cursor: pointer;">
+                Augmentation
+                <i id="toggleIcon" class="fas fa-chevron-down" style="margin-left: 8px;"></i>
+              </h3>
+              <div id="augmentationContainerRed" class="augmentation-container" style="display: none; animation: fadeIn 0.7s ease;">
+                <!-- Initially hidden -->
+                <div class="row row-ai-training">
+                  <div class="col-md-6">
+                    <div class="augmentation-slider">
+                      <label for="Flip-red-tool">Flip</label>
+                      <input type="range" class="red-slider" id="Flip-red-tool" name="Flip-red-tool" min="0" max="1" step="0.01" value="0.05" oninput="this.nextElementSibling.value = this.value" />
+                      <output id="Flip_output-red-tool">0.05</output>
+                    </div>
+                  </div>
+                  <div class="col-md-6">
+                    <div class="augmentation-slider">
+                      <label for="ShiftRotate-red-tool">Shift Rotate</label>
+                      <input type="range" class="red-slider" id="ShiftRotate-red-tool" name="ShiftRotate-red-tool" min="0" max="1" step="0.01" value="0.05" oninput="this.nextElementSibling.value = this.value" />
+                      <output id="ShiftRotate_output-red-tool">0.05</output>
+                    </div>
+                  </div>
+                  <div class="col-md-6">
+                    <div class="augmentation-slider">
+                      <label for="Perspective-red-tool">Perspective</label>
+                      <input type="range" class="red-slider" id="Perspective-red-tool" name="Perspective-red-tool" min="0" max="1" step="0.01" value="0.05" oninput="this.nextElementSibling.value = this.value" />
+                      <output id="Perspective_output-red-tool">0.05</output>
+                    </div>
+                  </div>
+                  <div class="col-md-6">
+                    <div class="augmentation-slider">
+                      <label for="Blur-red-tool">Blur</label>
+                      <input type="range" class="red-slider" id="Blur-red-tool" name="Blur-red-tool" min="0" max="1" step="0.01" value="0.05" oninput="this.nextElementSibling.value = this.value" />
+                      <output id="Blur_output-red-tool">0.05</output>
+                    </div>
+                  </div>
+                  <div class="col-md-6">
+                    <div class="augmentation-slider">
+                      <label for="GaussNoise-red-tool">Gauss Noise</label>
+                      <input type="range" class="red-slider" id="GaussNoise-red-tool" name="GaussNoise-red-tool" min="0" max="1" step="0.01" value="0.05" oninput="this.nextElementSibling.value = this.value" />
+                      <output id="GaussNoise_output-red-tool">0.05</output>
+                    </div>
+                  </div>
+                  <div class="col-md-6">
+                    <div class="augmentation-slider">
+                      <label for="BrightnessContrast-red-tool">Brightness Contrast</label>
+                      <input type="range" class="red-slider" id="BrightnessContrast-red-tool" name="BrightnessContrast-red-tool" min="0" max="1" step="0.01" value="0.05" oninput="this.nextElementSibling.value = this.value" />
+                      <output id="BrightnessContrast_output-red-tool">0.05</output>
+                    </div>
+                  </div>
+
+                 
+                </div>
+              </div>
+              <h3 id="toggleHeader" style="cursor: pointer;">
+              <div class="text-center">
+                <button class="submit-btn mt-2 btn red-button" type="submit">Training</button>
+              </div>
+            </div>
+          </div>
+        </form>
+      </div>
+
+      <div id="seg-tool" class="tab-content card">
+        <h2 class="text-title-seg">Seg Tool</h2>
+        <form id="SegRegisterForm">
+          <div class="main-card card">
+            <div class="card-body">
+              <div class="form-row">
+                <div class="col-md-4">
+                  <div class="position-relative form-group">
+                    <label for="training_name-seg-tool">Training Name</label>
+                    <input type="text" class="form-control" id="training_name-seg-tool" name="training_name-seg-tool" required />
+                  </div>
+                </div>
+                <div class="col-md-4">
+                  <div class="position-relative form-group">
+                    <label for="project_name-seg-tool">Project Name</label>
+                    <select id="project_name-seg-tool" class="form-control" name="project_name-seg-tool" required>  
+                    </select>
+                  </div>
+                </div>
+                <div class="col-md-4">
+                  <div class="position-relative form-group">
+                    <label for="training_description-seg-tool">Description</label>
+                    <input type="text" class="form-control" id="training_description-seg-tool" name="training_description-seg-tool" required />
+                  </div>
+                </div>
+                <div class="col-md-4">
+                  <div class="position-relative form-group">
+                    <label for="dataset_id-seg-tool">Dataset Name</label>
+                    <select id="dataset_id-seg-tool" class="form-control" name="dataset_id-seg-tool" required>
+                    </select>
+                  </div>
+                </div>
+                <div class="col-md-4">
+                  <div class="position-relative form-group">
+                    <label for="test_dataset_id-seg-tool">Test Dataset Name</label>
+                    <select id="test_dataset_id-seg-tool" class="form-control" name="test_dataset_id-seg-tool" required>
+                    </select>
+                  </div>
+                </div>
+                <div class="col-md-4">
+                  <div class="position-relative form-group">
+                    <label for="model_name-seg-tool">Model Name</label>
+                    <select id="model_name-seg-tool" class="form-control" name="model_name-seg-tool" required>
+                      <option value="small" selected>Small</option>
+                      <option value="normal">Normal</option>
+                      <option value="large">Large</option>
+                    </select>
+                  </div>
+                </div>
+              </div>
+              <div class="form-row">
+                <div class="col-md-4">
+                  <div class="position-relative form-group">
+                    <label for="num_epochs-seg-tool">Num Epochs</label>
+                    <input type="number" class="form-control" id="num_epochs-seg-tool" name="num_epochs-seg-tool" value="5" required />
+                  </div>
+                </div>
+                <div class="col-md-4">
+                  <div class="position-relative form-group">
+                    <label for="batch_size-seg-tool">Batch Size</label>
+                    <select id="batch_size-seg-tool" class="form-control" name="batch_size-seg-tool" required>
+                      <option value="1">1</option>
+                      <option value="2">2</option>
+                      <option value="4" selected>4</option>
+                      <option value="8">8</option>
+                      <option value="16">16</option>
+                      <option value="32">32</option>
+                      <option value="64">64</option>
+                      <option value="128">128</option>
+                      <option value="256">256</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="col-md-4">
+                  <div class="position-relative form-group">
+                    <label for="image_size-seg-tool">Image Size</label>
+                    <select id="image_size-seg-tool" class="form-control" name="image_size-seg-tool" required>
+                      <option value="320">320</option>
+                      <option value="480">480</option>
+                      <option value="640"selected>640</option>
+                      <option value="960">960</option>
+                      <option value="1280">1280</option>
+                    </select>
+                  </div>
+                </div>
+              </div>
+              <div class="row row-ai-training">
+                <div class="col-md-6">
+                  <div class="augmentation-slider">
+                    <label class="mb-0" for="test_threshold-seg-tool">Test threshold</label>
+                    <input type="range" class="seg-slider" id="test_threshold-seg-tool" name="test_threshold-seg-tool" min="0" max="1" step="0.01" value="0.4" oninput="this.nextElementSibling.value = this.value" />
+                    <output id="test_threshold_output-seg-tool">0.4</output>
+                  </div>
+                </div>
+                <div class="col-md-6">
+                  <div class="position-relative form-group augmentation-slider mb-0">
+                    <label class="mb-0">Train From</label>
+                    <select id="pretrained_model-seg-tool" class="form-control" name="pretrained_model-seg-tool">
+                      <option value="classification">Classification</option>
+                      <option value="detection">Detection</option>
+                    </select>
+                  </div>
+                </div>
+              </div>
+              <h3 id="toggleAugmentationHeaderSeg" style="cursor: pointer;">
+                Augmentation
+                <i id="toggleIcon" class="fas fa-chevron-down" style="margin-left: 8px;"></i>
+              </h3>
+              <div id="augmentationContainerSeg" class="augmentation-container" style="display: none; animation: fadeIn 0.7s ease;">
+                <!-- Initially hidden -->
+                <div class="row row-ai-training">
+                  <div class="col-md-6">
+                    <div class="augmentation-slider">
+                      <label for="Flip-seg-tool">Flip</label>
+                      <input type="range" class="seg-slider" id="Flip-seg-tool" name="Flip-seg-tool" min="0" max="1" step="0.01" value="0.5" oninput="this.nextElementSibling.value = this.value" />
+                      <output id="Flip_output-seg-tool">0.5</output>
+                    </div>
+                  </div>
+                  <div class="col-md-6">
+                    <div class="augmentation-slider">
+                      <label for="ShiftRotate-seg-tool">Shift Rotate</label>
+                      <input type="range" class="seg-slider" id="ShiftRotate-seg-tool" name="ShiftRotate-seg-tool" min="0" max="1" step="0.01" value="0.5" oninput="this.nextElementSibling.value = this.value" />
+                      <output id="ShiftRotate_output-seg-tool">0.5</output>
+                    </div>
+                  </div>
+                  <div class="col-md-6">
+                    <div class="augmentation-slider">
+                      <label for="Perspective-seg-tool">Perspective</label>
+                      <input type="range" class="seg-slider" id="Perspective-seg-tool" name="Perspective-seg-tool" min="0" max="1" step="0.01" value="0.5" oninput="this.nextElementSibling.value = this.value" />
+                      <output id="Perspective_output-seg-tool">0.5</output>
+                    </div>
+                  </div>
+                  <div class="col-md-6">
+                    <div class="augmentation-slider">
+                      <label for="Blur-seg-tool">Blur</label>
+                      <input type="range" class="seg-slider" id="Blur-seg-tool" name="Blur-seg-tool" min="0" max="1" step="0.01" value="0.5" oninput="this.nextElementSibling.value = this.value" />
+                      <output id="Blur_output-seg-tool">0.5</output>
+                    </div>
+                  </div>
+                  <div class="col-md-6">
+                    <div class="augmentation-slider">
+                      <label for="GaussNoise-seg-tool">Gauss Noise</label>
+                      <input type="range" class="seg-slider" id="GaussNoise-seg-tool" name="GaussNoise-seg-tool" min="0" max="1" step="0.01" value="0.5" oninput="this.nextElementSibling.value = this.value" />
+                      <output id="GaussNoise_output-seg-tool">0.5</output>
+                    </div>
+                  </div>
+                  <div class="col-md-6">
+                    <div class="augmentation-slider">
+                      <label for="BrightnessContrast-seg-tool">Brightness Contrast</label>
+                      <input type="range" class="seg-slider" id="BrightnessContrast-seg-tool" name="BrightnessContrast-seg-tool" min="0" max="1" step="0.01" value="0.5" oninput="this.nextElementSibling.value = this.value" />
+                      <output id="BrightnessContrast_output-seg-tool">0.5</output>
+                    </div>
+                  </div>
+
+                 
+                </div>
+              </div>
+              <h3 id="toggleHeader" style="cursor: pointer;">
+              <div class="text-center">
+                <button class="submit-btn mt-2 btn seg-button"  type="submit">Training</button>
+              </div>
+            </div>
+          </div>
+        </form>
+      </div>
+      <div id="training-status" class="tab-content card">
+        <div id="statusContainer">
+          <h2 class="text-title-training-status">Training Status</h2>
+          <div class="main-card card">
+            <div class="card-body">
+              <div class="d-flex align-items-center mb-3">
+                <div class="search-wrapper flex-grow-1 me-2">
+                  <div class="input-holder">
+                    <input type="text" class="search-input" placeholder="Type to search" id="search_input_training">
+                    <button class="search-icon"><span></span></button>
+                  </div>
+                  <button class="close"></button>
+                </div>
+                <div class="project-selection" style="width: 300px; margin-left: 10px;">
+                  <select class="form-control custom-select" id="project_filter" style="border-radius: 6px; border: 1px solid #ddd; padding: 8px; font-size: 14px; box-shadow: 0 2px 4px rgba(0,0,0,0.05); transition: all 0.3s ease;">
+                    <option value="">All Projects</option>
+                  </select>
+                </div>
+              </div>
+              <div id="statusTable"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <script src="/static/custom_js/image_training.js"></script>
+  <script src="/static/custom_js/detail_training.js"></script>
+  <script src="/static/custom_js/training_tool.js"></script>
+  <script src="/static/custom_js/ai_training.js"></script>
+  
+{% endblock %}

@@ -1,0 +1,13 @@
+*.zip
+data
+*.pyc
+*.onnx
+*.pt
+*.pth
+logs
+*_dataset
+*_classification
+test
+UP_DOWN_FULL_*
+ClassifierLogs
+data_sample

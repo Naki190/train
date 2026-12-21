@@ -1,0 +1,4 @@
+FROM haok61bkhn/ims_ai_tool:window
+RUN mkdir -p /Training
+COPY ./ /Training
+CMD ["sh", "-c", "cd /Training && ./run_all.sh"]

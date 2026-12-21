@@ -1,0 +1,20 @@
+{% extends 'app.html' %} {% block title %}
+<div class="page-title-icon">
+    <i class="pe-7s-magic-wand icon-gradient bg-warm-flame"></i>
+</div>
+<div>
+    Workflow Demo
+    <div class="page-title-subheading">Managing AI Workflows</div>
+</div>
+{% endblock %} {% block body %}
+<link rel="stylesheet" href="/static/css/workflow_manager.css" />
+<script src="/static/js/libs/tabulator.min.js"></script>
+<link rel="stylesheet" href="/static/css/lib/tabulator.min.css" />
+<div class="main-card mb-3 card animate__animated animate__fadeInDown">
+    <div class="card-body main-workflow">
+        <h2 class="mb-3 text-center">Workflow</h2>
+        <div id="statusTable_workflow"></div>
+    </div>
+</div>
+<script src="/static/custom_js/workflow_manager.js"></script>
+{% endblock %}

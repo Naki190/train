@@ -1,0 +1,734 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+    <meta http-equiv="Content-Language" content="en" />
+    <meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
+    <title>IMS AI Tool</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, shrink-to-fit=no" />
+    <link rel="icon" type="image/x-icon" href="/assets/images/favicon.ico" />
+
+    <!-- Disable tap highlight on IE -->
+    <meta name="msapplication-tap-highlight" content="no" />
+    <link rel="stylesheet" href="/static/css/lib/animate.min.css" />
+    <link rel="stylesheet" href="/static/css/lib/tabulator.min.css" />
+    <link rel="stylesheet" href="/static/css/base.css" />
+  </head>
+
+  <body>
+    <div class="app-container app-theme-white body-tabs-shadow fixed-header fixed-sidebar">
+      <!-- Header START -->
+      <div class="app-header header-shadow">
+        <div class="app-header__logo">
+          <div class="logo-src"></div>
+          <div class="header__pane ml-auto">
+            <div>
+              <button type="button" class="hamburger close-sidebar-btn hamburger--elastic" data-class="closed-sidebar"><span class="hamburger-box"><span class="hamburger-inner"></span></span></button>
+            </div>
+          </div>
+        </div>
+        <div class="app-header__mobile-menu">
+          <div>
+            <button type="button" class="hamburger hamburger--elastic mobile-toggle-nav"><span class="hamburger-box"><span class="hamburger-inner"></span></span></button>
+          </div>
+        </div>
+        <div class="app-header__menu">
+          <span><button type="button" class="btn-icon btn-icon-only btn btn-primary btn-sm mobile-toggle-header-nav"><span class="btn-icon-wrapper"><i class="fa fa-ellipsis-v fa-w-6"></i></span></button></span>
+        </div>
+        <div class="app-header__content">
+          <div class="app-header-right">
+            <div class="header-btn-lg pr-0">
+              <div class="widget-content p-0">
+                <div class="widget-content-wrapper">
+                  <div class="widget-content-left">
+                    <div class="btn-group">
+                      <a data-toggle="dropdown" aria-haspopup="true" aria-expanded="false" class="p-0 btn">
+                        <img width="42" class="rounded-circle" src="../assets/images/avatars/IMS_ava.png" alt="" />
+                        <i class="fa fa-angle-down ml-2 opacity-8"></i>
+                      </a>
+                      <div tabindex="-1" role="menu" aria-hidden="true" class="rm-pointers dropdown-menu-lg dropdown-menu dropdown-menu-right">
+                        <div class="dropdown-menu-header">
+                          <div class="dropdown-menu-header-inner bg-info">
+                            <div class="menu-header-image opacity-2" style="
+                                background-image: url('../assets/images/dropdown-header/city3.jpg');
+                              "></div>
+                            <div class="menu-header-content text-left">
+                              <div class="widget-content p-0">
+                                <div class="widget-content-wrapper">
+                                  <div class="widget-content-left mr-3">
+                                    <img width="42" class="rounded-circle" src="../assets/images/avatars/IMS_ava.png" alt="" />
+                                  </div>
+                                  <div class="widget-content-left">
+                                    <div class="widget-heading">IMS Client</div>
+                                    <div class="widget-subheading opacity-8">IMS AI Client</div>
+                                  </div>
+                                </div>
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                  <div class="widget-content-left ml-3 header-user-info">
+                    <div class="widget-heading">IMS Client</div>
+                    <div class="widget-subheading">IMS AI</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <!-- Header END -->
+      <!-- THEME OPTIONS START -->
+      <div class="ui-theme-settings">
+        <button type="button" id="TooltipDemo" class="btn-open-options btn btn-warning"><i class="fa fa-cog fa-w-16 fa-spin fa-2x"></i></button>
+        <div class="theme-settings__inner">
+          <div class="scrollbar-container">
+            <div class="theme-settings__options-wrapper">
+              <h3 class="themeoptions-heading">
+                <div>Tools</div>
+              </h3>
+              <div class="p-3">
+                <ul class="list-group">
+                  <div class="search-wrapper mb-3">
+                    <div class="input-holder">
+                      <input type="text" class="search-input" placeholder="Type to search" id="search_input_tools" />
+                      <button class="search-icon"><span></span></button>
+                    </div>
+                    <button class="close"></button>
+                  </div>
+                  <li class="list-group-item">
+                    <div class="theme-settings-swatches">
+                      <div id="statusTable_tools_settings"></div>
+                    </div>
+                  </li>
+                </ul>
+              </div>
+              <h3 class="themeoptions-heading">Resources</h3>
+              <div class="p-3">
+                <ul class="list-group">
+                  <li class="list-group-item">
+                    <div class="widget-content p-0">
+                      <div class="row">
+                        <div class="col-6">
+                          <div id="chart-CPU"></div>
+                          <div class="text-center-chart">CPU</div>
+                        </div>
+                        <div class="col-6">
+                          <div id="chart-RAM"></div>
+                          <div class="text-center-chart">RAM</div>
+                        </div>
+                      </div>
+                    </div>
+                  </li>
+                  <li class="list-group-item">
+                    <div class="widget-content p-0">
+                      <div class="row">
+                        <div class="col-6">
+                          <div id="chart-DISK"></div>
+                          <div class="text-center-chart">DISK</div>
+                        </div>
+                        <div class="col-6">
+                          <div id="chart-GPU"></div>
+                          <div class="text-center-chart">GPU</div>
+                        </div>
+                      </div>
+                    </div>
+                  </li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div id="overlay" class="overlay" style="display: none">
+        <div class="loading-spinner">
+          <div class="spinner">
+            <span id="progressValue">0%</span>
+          </div>
+        </div>
+      </div>
+      <div id="overlay2" class="overlay" style="display: none">
+        <div class="loading-spinner">
+          <div class="spinner">
+            <span id="progressValue">Loading...</span>
+          </div>
+        </div>
+      </div>
+      <div class="app-main">
+        <div class="app-sidebar sidebar-shadow">
+          <div class="app-header__logo">
+            <div class="logo-src"></div>
+            <div class="header__pane ml-auto">
+              <div>
+                <button type="button" class="hamburger close-sidebar-btn hamburger--elastic" data-class="closed-sidebar"><span class="hamburger-box"><span class="hamburger-inner"></span></span></button>
+              </div>
+            </div>
+          </div>
+          <div class="app-header__mobile-menu">
+            <div>
+              <button type="button" class="hamburger hamburger--elastic mobile-toggle-nav"><span class="hamburger-box"><span class="hamburger-inner"></span></span></button>
+            </div>
+          </div>
+          <div class="app-header__menu">
+            <span><button type="button" class="btn-icon btn-icon-only btn btn-primary btn-sm mobile-toggle-header-nav"><span class="btn-icon-wrapper"><i class="fa fa-ellipsis-v fa-w-6"></i></span></button></span>
+          </div>
+          <div class="scrollbar-sidebar">
+            <div class="app-sidebar__inner">
+              <ul class="vertical-nav-menu">
+                <li class="app-sidebar__heading">Menu</li>
+                <li>
+                  <a href="/" id="scroll-home">
+                    <i class="metismenu-icon pe-7s-home"></i>
+                    <span>Home</span>
+                  </a>
+                </li>
+                <li class="app-sidebar__heading">Project</li>
+
+                <li>
+                  <a href="/project_manager" id="scroll-project-manager">
+                    <i class="metismenu-icon pe-7s-way"></i>
+                    <span>Project</span>
+                  </a>
+                </li>
+
+                <li id="scroll-project-data-manager">
+                  <a href="#">
+                    <i class="metismenu-icon pe-7s-diamond"></i>
+                    <span>Dataset</span>
+                  </a>
+                  <ul id="data-manager-submenu" class="collapse-all-menu">
+                    <li>
+                      <a href="/data_manager" id="scroll-data-manager-label">
+                        <i class="metismenu-icon pe-7s-way"></i>
+                        <span>Data Label</span>
+                      </a>
+                    </li>
+                  </ul>
+                </li>
+                <li>
+                  <a href="#">
+                    <i class="metismenu-icon pe-7s-rocket"></i>
+                    AI
+                  </a>
+                  <ul class="collapse-all-menu">
+                    <li>
+                      <a href="/ai_training" id="scroll-ai-training">
+                        <i class="metismenu-icon pe-7s-way"></i>
+                        <span>AI Training</span>
+                      </a>
+                    </li>
+
+                    <li>
+                      <a href="/ai_demo" id="scroll-ai-demo">
+                        <i class="metismenu-icon pe-7s-way"></i>
+                        <span>AI Tool</span>
+                      </a>
+                    </li>
+                  </ul>
+                </li>
+                <li>
+                  <a href="#">
+                    <i class="metismenu-icon pe-7s-way"></i>
+                    <span>Workflow</span>
+                  </a>
+                  <ul id="workflow-submenu" class="collapse-all-menu">
+                    <li>
+                      <a href="/workflow_demo" id="scroll-workflow-demo">
+                        <i class="metismenu-icon pe-7s-way"></i>
+                        <span>Workflow Manager</span>
+                      </a>
+                    </li>
+                    <li>
+                      <a href="/ai_workflow" id="scroll-ai-workflow">
+                        <i class="metismenu-icon pe-7s-way"></i>
+                        <span>Workflow Design</span>
+                      </a>
+                    </li>
+                  </ul>
+                </li>
+              </ul>
+            </div>
+          </div>
+        </div>
+        <div class="app-main__outer">
+          <div class="app-main__inner">
+            <div class="body-block-example-1 d-none">
+              <div class="loader bg-transparent no-shadow p-0">
+                <div class="ball-grid-pulse">
+                  <div class="bg-white"></div>
+                  <div class="bg-white"></div>
+                  <div class="bg-white"></div>
+                  <div class="bg-white"></div>
+                  <div class="bg-white"></div>
+                  <div class="bg-white"></div>
+                  <div class="bg-white"></div>
+                  <div class="bg-white"></div>
+                  <div class="bg-white"></div>
+                </div>
+              </div>
+            </div>
+            {% block common_title %}
+
+            {% endblock %} {% block body %}
+
+            {% endblock %}
+          </div>
+        </div>
+      </div>
+    </div>
+    <script src="/static/js/libs/tabulator.min.js"></script>
+    <script src="/static/js/libs/jquery-3.3.1.min.js"></script>
+    <script src="/static/js/libs/bootstrap.bundle.min.js"></script>
+    <script src="/static/js/libs/metismenu.min.js"></script>
+    <script src="/static/js/scripts-init/app.js"></script>
+    <script src="/static/js/scripts-init/demo.js"></script>
+    <!-- CHARTS -->
+
+    <!-- Apex Charts -->
+    <script src="/static/js/vendors/charts/apex-charts.js"></script>
+
+    <script src="/static/js/scripts-init/charts/apex-charts.js"></script>
+    <script src="/static/js/scripts-init/charts/apex-series.js"></script>
+
+    <!-- Sparklines -->
+    <script src="/static/js/vendors/charts/charts-sparklines.js"></script>
+    <script src="/static/js/scripts-init/charts/charts-sparklines.js"></script>
+
+    <!-- Chart.js -->
+    <script src="/static/js/scripts-init/charts/Chart.min.js"></script>
+    <script src="/static/js/scripts-init/charts/chartsjs-utils.js"></script>
+    <script src="/static/js/scripts-init/charts/chartjs.js"></script>
+
+    <!-- FORMS -->
+
+    <!-- Clipboard -->
+    <script src="/static/js/vendors/form-components/clipboard.js"></script>
+    <script src="/static/js/scripts-init/form-components/clipboard.js"></script>
+
+    <!-- Datepickers -->
+    <script src="/static/js/vendors/form-components/datepicker.js"></script>
+    <script src="/static/js/vendors/form-components/daterangepicker.js"></script>
+    <script src="/static/js/vendors/form-components/moment.js"></script>
+    <script src="/static/js/scripts-init/form-components/datepicker.js"></script>
+
+    <!-- Multiselect -->
+    <script src="/static/js/vendors/form-components/bootstrap-multiselect.js"></script>
+    <script src="/static/js/vendors/select2.min.js"></script>
+    <script src="/static/js/scripts-init/form-components/input-select.js"></script>
+
+    <!-- Form Validation -->
+    <script src="/static/js/vendors/form-components/form-validation.js"></script>
+    <script src="/static/js/scripts-init/form-components/form-validation.js"></script>
+
+    <!-- Form Wizard -->
+    <script src="/static/js/vendors/form-components/form-wizard.js"></script>
+    <script src="/static/js/scripts-init/form-components/form-wizard.js"></script>
+
+    <!-- Input Mask -->
+    <script src="/static/js/vendors/form-components/input-mask.js"></script>
+    <script src="/static/js/scripts-init/form-components/input-mask.js"></script>
+
+    <!-- RangeSlider -->
+    <script src="/static/js/vendors/form-components/wnumb.js"></script>
+    <script src="/static/js/vendors/form-components/range-slider.js"></script>
+    <script src="/static/js/scripts-init/form-components/range-slider.js"></script>
+
+    <!-- Textarea Autosize -->
+    <script src="/static/js/vendors/form-components/textarea-autosize.js"></script>
+    <script src="/static/js/scripts-init/form-components/textarea-autosize.js"></script>
+
+    <!-- Toggle Switch -->
+    <script src="/static/js/vendors/form-components/toggle-switch.js"></script>
+
+    <!-- COMPONENTS -->
+
+    <!-- Calendar -->
+    <script src="/static/js/vendors/calendar.js"></script>
+    <script src="/static/js/scripts-init/calendar.js"></script>
+
+    <!-- Slick Carousel -->
+    <script src="/static/js/vendors/carousel-slider.js"></script>
+    <script src="/static/js/scripts-init/carousel-slider.js"></script>
+
+    <!-- Circle Progress -->
+    <script src="/static/js/vendors/circle-progress.js"></script>
+    <script src="/static/js/scripts-init/circle-progress.js"></script>
+
+    <!-- CountUp -->
+    <script src="/static/js/vendors/count-up.js"></script>
+    <script src="/static/js/scripts-init/count-up.js"></script>
+
+    <!-- Cropper -->
+    <script src="/static/js/vendors/cropper.js"></script>
+    <script src="/static/js/vendors/jquery-cropper.js"></script>
+    <script src="/static/js/scripts-init/image-crop.js"></script>
+
+    <!-- Guided Tours -->
+    <script src="/static/js/vendors/guided-tours.js"></script>
+    <script src="/static/js/scripts-init/guided-tours.js"></script>
+
+    <!-- Ladda Loading Buttons -->
+    <script src="/static/js/vendors/ladda-loading.js"></script>
+    <script src="/static/js/vendors/spin.js"></script>
+    <script src="/static/js/scripts-init/ladda-loading.js"></script>
+
+    <!-- Rating -->
+    <script src="/static/js/vendors/rating.js"></script>
+    <script src="/static/js/scripts-init/rating.js"></script>
+
+    <!-- Perfect Scrollbar -->
+    <script src="/static/js/vendors/scrollbar.js"></script>
+    <script src="/static/js/scripts-init/scrollbar.js"></script>
+
+    <!-- Toastr -->
+    <script src="/static/js/libs/toastr.min.js" crossorigin="anonymous"></script>
+    <script src="/static/js/scripts-init/toastr.js"></script>
+
+    <script src="/static/js/libs/sweetalert2.min.js"></script>
+    <script src="/static/js/scripts-init/sweet-alerts.js"></script>
+
+    <!-- Tree View -->
+    <script src="/static/js/vendors/treeview.js"></script>
+    <script src="/static/js/scripts-init/treeview.js"></script>
+
+    <!-- TABLES -->
+    <!-- DataTables -->
+    <script src="/static/js/libs/jquery.dataTables.min.js" crossorigin="anonymous"></script>
+    <script src="/static/js/libs/dataTables.bootstrap4.min.js" crossorigin="anonymous"></script>
+    <script src="/static/js/libs/dataTables.responsive.min.js" crossorigin="anonymous"></script>
+
+    <!-- Bootstrap Tables -->
+    <script src="/static/js/vendors/tables.js"></script>
+
+    <!-- Tables Init -->
+    <script src="/static/js/scripts-init/tables.js"></script>
+
+    <script src="/static/custom_js/base.js"></script>
+  </body>
+</html>
+
+<!-- data manager modal -->
+<div class="modal fade data-manager-modal" tabindex="-1" role="dialog" aria-labelledby="myLargeModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-lg">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h3 class="modal-title" id="title-data-manager">Modal</h3>
+        <button type="button" class="close" data-dismiss="modal" aria-label="Close"><span aria-hidden="true">&times;</span></button>
+      </div>
+      <div class="modal-body app-container modal-body-data-manager">
+        <div class="d-flex justify-content-between align-items-center">
+          <h4 class="text-data">Data Label Overview</h4>
+          <div class="d-flex align-items-center">
+            <!-- merge data button -->
+            <div class="d-inline-block dropdown">
+              <div data-toggle="dropdown" aria-haspopup="true" aria-expanded="false" class="icon-body">
+                <div class="font-icon-wrapper mr-2">
+                  <i id="merge-data-label" class="pe-7s-shuffle icon-gradient bg-sunny-morning"></i>
+                </div>
+                <span class="tooltip-text">Merge Data To</span>
+              </div>
+              <div tabindex="100" role="menu" aria-hidden="true" class="dropdown-menu dropdown-menu-right">
+                <ul id="merge-data-submenu" class="nav flex-column">
+                  <!-- merge data 1 -->
+                </ul>
+              </div>
+            </div>
+            <!-- download data button -->
+            <div class="icon-body">
+              <div class="font-icon-wrapper">
+                <i id="download-data-button" class="pe-7s-cloud-download icon-gradient bg-malibu-beach"></i>
+              </div>
+              <span class="tooltip-text">Download Data</span>
+            </div>
+          </div>
+        </div>
+        <div class="d-flex justify-content-between align-items-center w-50 mx-auto mb-3">
+          <canvas class="d-block" id="chart-area_data-manager"></canvas>
+        </div>
+        <h4 class="text-data mb-2">Data Class Overview</h4>
+        <canvas class="d-block" id="chart-row_data-manager"></canvas>
+        <h4 class="text-data mb-2">Data Information</h4>
+
+        <div id="dataset-info"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- training manager modal -->
+<div id="popup_training_manager" class="modal fade training-manager-modal" tabindex="-1" role="dialog" aria-labelledby="myLargeModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-lg-training">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h3 class="text-data text-title-detail modal-title" id="training_title">Training Manager</h3>
+        <button type="button" id="close-training-manager" class="close" data-dismiss="modal" aria-label="Close"><span aria-hidden="true">&times;</span></button>
+      </div>
+      <div class="modal-body">
+        <div class="d-flex justify-content-between align-items-center">
+          <h2 class="text-data">Training Metrics</h2>
+          <div class="d-flex align-items-center cursor-pointer">
+            <div class="d-inline-block dropdown">
+              <div data-toggle="dropdown" aria-haspopup="true" aria-expanded="false" class="icon-body">
+                <div class="font-icon-wrapper mr-2">
+                  <i id="create-training-metrics" class="pe-7s-keypad icon-gradient bg-grow-early"></i>
+                </div>
+                <span class="tooltip-text">Actions</span>
+              </div>
+              <div tabindex="100" role="menu" aria-hidden="true" class="dropdown-menu dropdown-menu-right">
+                <ul class="nav flex-column">
+                  <li id="create_training_action" class="nav-item">
+                    <a class="nav-link">
+                      <i class="nav-link-icon lnr-plus-circle icon-gradient bg-grow-early"></i>
+                      <span>Create Training</span>
+                    </a>
+                  </li>
+                  <li id="create_tool_action" class="nav-item">
+                    <a class="nav-link">
+                      <i class="nav-link-icon lnr-magic-wand icon-gradient bg-malibu-beach"></i>
+                      <span>Create Tool</span>
+                    </a>
+                  </li>
+                </ul>
+              </div>
+            </div>
+            <div class="icon-body mr-2 cursor-pointer">
+              <div class="font-icon-wrapper">
+                <i id="training-config-button" class="pe-7s-tools icon-gradient bg-warm-flame"></i>
+              </div>
+              <span class="tooltip-text">Config Training</span>
+            </div>
+            <div class="icon-body cursor-pointer">
+              <div class="font-icon-wrapper">
+                <i id="log-training-button" class="pe-7s-display2 icon-gradient bg-malibu-beach"></i>
+              </div>
+              <span class="tooltip-text">Log Training</span>
+            </div>
+          </div>
+        </div>
+        <div class="main-card card text-center mx-auto">
+          <!-- #region chart -->
+          <div class="row">
+            <div class="col-6">
+              <div id="chart-apex-accuracy"></div>
+            </div>
+            <div class="col-6">
+              <div id="chart-apex-loss"></div>
+            </div>
+          </div>
+          <!-- #endregion -->
+
+          <div class="card-footer flex-row justify-content-between cursor-pointer" id="toggle-image-training" data-toggle="collapse" href="#image-training-collapse">
+            <div class="form-check form-check-inline">
+              <label for="toggle-image-training" class="form-check-label">Image Training</label>
+            </div>
+            <div class="icon-body justify-content-end font-size-xlg">
+              <i class="pe-7s-angle-down" id="toggle-image-training-icon"></i>
+            </div>
+          </div>
+
+          <div class="collapse" id="image-training-collapse">
+            <p>Image Training</p>
+
+            <div class="album-container">
+              <div class="d-flex align-items-center">
+                <select id="epochSelector" class="mr-2">
+                  <option value="">Select an epoch</option>
+                  <option value="1">Epoch 1</option>
+                  <option value="2">Epoch 2</option>
+                  <option value="3">Epoch 3</option>
+                  <option value="4">Epoch 4</option>
+                  <option value="5">Epoch 5</option>
+                  <option value="6">Epoch 6</option>
+                </select>
+                <button class="btn btn-primary mr-2" style="align-self: baseline;" id="refresh-images"><i class="pe-7s-refresh icon-gradient bg-happy-itmeo fa-spin"></i> Refresh</button>
+              </div>
+              <div class="content-wrapper">
+                <div class="info-panel">
+                  <h2>Image Information</h2>
+                  <p id="imageInfo">Select an image to view details.</p>
+                </div>
+                <div class="frame-wrapper">
+                  <div class="frame">
+                    <img id="displayedImage" alt="" />
+                  </div>
+                  <div class="nav-buttons">
+                    <button onclick="prevImage()">Previous</button>
+                    <button onclick="nextImage()">Next</button>
+                  </div>
+                </div>
+              </div>
+              <div class="thumbnail-container" id="allImages"></div>
+            </div>
+          </div>
+
+          <div class="card-footer flex-row justify-content-between cursor-pointer" id="toggle-dataset" data-toggle="collapse" href="#dataset-collapse">
+            <div class="form-check form-check-inline">
+              <label for="toggle-dataset" class="form-check-label">Dataset</label>
+            </div>
+            <div class="icon-body justify-content-end font-size-xlg">
+              <i class="pe-7s-angle-down" id="toggle-dataset-icon"></i>
+            </div>
+          </div>
+
+          <div class="collapse" id="dataset-collapse">
+            <div class="card-body border-top">
+              <img class="image-fix" src="" id="training-dataset-image" />
+              <p>Dataset Information</p>
+              <img class="image-fix" src="" id="sample-training-image" />
+              <p>Sample Training Information</p>
+            </div>
+          </div>
+
+          <div class="card-footer flex-row justify-content-between cursor-pointer" id="toggle-output" data-toggle="collapse" href="#output-collapse">
+            <div class="form-check form-check-inline">
+              <label for="toggle-output" class="form-check-label">Output</label>
+            </div>
+            <div class="icon-body justify-content-end font-size-xlg">
+              <i class="pe-7s-angle-down" id="toggle-output-icon"></i>
+            </div>
+          </div>
+          <div class="collapse" id="output-collapse">
+            <div class="card-body" id="output-training">
+              <div class="card-body">
+                <h1>test</h1>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- training log modal -->
+<div class="modal fade-body training-log-modal" tabindex="-1" role="dialog" aria-labelledby="myLargeModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-lg">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="training-log-title">Training Log</h5>
+        <button type="button" class="close" data-dismiss="modal" aria-label="Close"><span aria-hidden="true">&times;</span></button>
+      </div>
+      <div class="modal-body">
+        <div id="training-log-content"></div>
+      </div>
+    </div>
+  </div>
+</div>
+<!-- config training modal -->
+<div class="modal fade-body config-training-modal" tabindex="-1" role="dialog" aria-labelledby="myLargeModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-lg">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="config-training-title">Config Training</h5>
+        <button type="button" class="close" data-dismiss="modal" aria-label="Close"><span aria-hidden="true">&times;</span></button>
+      </div>
+      <div class="modal-body">
+        <div id="config-training-content"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- image output modal -->
+<div class="modal fade image-output-modal" tabindex="-1" role="dialog" aria-labelledby="myLargeModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-lg">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="image-output-title">Image Output</h5>
+        <button type="button" class="close" data-dismiss="modal" aria-label="Close"><span aria-hidden="true">&times;</span></button>
+      </div>
+      <div class="modal-body modal-image-output">
+        <img class="image-fix" src="" id="image-outputs" alt="Image Output" />
+      </div>
+    </div>
+  </div>
+</div>
+<!-- Register Tool Modal -->
+<div class="modal fade register-tool-modal" tabindex="-1" role="dialog" aria-labelledby="myLargeModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-md">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="register-tool-title">Upload Tool</h5>
+        <button type="button" class="close" data-dismiss="modal" aria-label="Close"><span aria-hidden="true">&times;</span></button>
+      </div>
+      <div class="modal-body">
+        <form class="px-3">
+          <div class="form-group mb-4">
+            <label for="project_name" class="form-label font-weight-bold">Project Name</label>
+            <select id="project_name" class="form-control custom-select" name="project_name" required>
+              <option value="" disabled selected>Select a project</option>
+            </select>
+          </div>
+
+          <div class="form-group mb-4">
+            <label for="tool_name" class="form-label font-weight-bold">Tool Name</label>
+            <input type="text" class="form-control" id="tool_name" placeholder="Enter tool name" required />
+          </div>
+
+          <div class="form-group mb-4">
+            <label for="tool_file" class="form-label font-weight-bold">Tool File</label>
+            <div class="custom-file">
+              <input type="file" id="tool_file" class="custom-file-input" name="tool_file" accept=".zip" required />
+              <label class="custom-file-label" id="tool_file_label" for="tool_file">Choose file...</label>
+            </div>
+            <small class="form-text text-muted mt-2"><i class="fa fa-info-circle mr-1"></i>Please upload a ZIP file containing your tool</small>
+          </div>
+
+          <div class="text-right mt-4">
+            <button type="button" class="btn btn-secondary mr-2" data-dismiss="modal">Cancel</button>
+            <button type="button" class="btn btn-primary px-4" id="upload-tool-button"><i class="fa fa-upload mr-2"></i>Upload Tool</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- workflow register modal -->
+<div class="modal fade register-workflow-modal" tabindex="-1" role="dialog" aria-labelledby="myLargeModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-md">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="register-workflow-title">Upload Workflow</h5>
+        <button type="button" class="close" data-dismiss="modal" aria-label="Close"><span aria-hidden="true">&times;</span></button>
+      </div>
+      <div class="modal-body">
+        <form class="px-3">
+          <div class="form-group mb-4">
+            <label for="workflow_project_name" class="form-label font-weight-bold">Project Name</label>
+            <select id="workflow_project_name" class="form-control custom-select" name="workflow_project_name" required>
+              <option value="" disabled selected>Select a project</option>
+            </select>
+          </div>
+
+          <div class="form-group mb-4">
+            <label for="workflow_name" class="form-label font-weight-bold">Workflow Name</label>
+            <input type="text" class="form-control" id="workflow_name" placeholder="Enter workflow name" required />
+          </div>
+
+          <div class="form-group mb-4">
+            <label for="workflow_file" class="form-label font-weight-bold">Workflow File</label>
+            <div class="custom-file">
+              <input type="file" id="workflow_file" class="custom-file-input" name="workflow_file" accept=".json" required />
+              <label class="custom-file-label" id="workflow_file_label" for="workflow_file">Choose file...</label>
+            </div>
+            <small class="form-text text-muted mt-2"><i class="fa fa-info-circle mr-1"></i>Please upload a JSON file containing your workflow</small>
+          </div>
+
+          <div class="text-right mt-4">
+            <button type="button" class="btn btn-secondary mr-2" data-dismiss="modal">Cancel</button>
+            <button type="button" class="btn btn-primary px-4" id="upload-workflow-button"><i class="fa fa-upload mr-2"></i>Upload Workflow</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="/static/js/vendors/charts/apex-charts.js"></script>
+<script src="/static/js/scripts-init/charts/apex-charts.js"></script>
+<script src="/static/js/scripts-init/charts/apex-series.js"></script>

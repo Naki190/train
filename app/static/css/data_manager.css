@@ -1,0 +1,153 @@
+.app-main {
+    display: block !important;
+}
+
+h2,
+h3 {
+    text-align: center;
+    color: #333;
+    margin-bottom: 25px;
+    text-transform: uppercase;
+    /* bold */
+    font-weight: 600;
+    font-size: 25px;
+}
+
+.form-group {
+    margin-bottom: 20px;
+}
+
+label {
+    display: block;
+    font-weight: 600;
+    margin-bottom: 10px;
+    color: #2c3e50;
+}
+
+
+.main-dataset {
+    min-height: 750px;
+}
+
+table {
+    margin: 20px auto;
+    width: 80%;
+    border-collapse: collapse;
+    box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
+}
+
+th,
+td {
+    padding: 15px;
+    text-align: center;
+    border-bottom: 1px solid #ddd;
+}
+
+th {
+    background-color: #3498db;
+    color: #2C3E50;
+}
+
+
+
+#task_table {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+#task_table th,
+#task_table td {
+    border: 1px solid #ddd;
+    padding: 8px;
+    text-align: center;
+    font-weight: 600;
+}
+
+#task_table th {
+    background-color: #f2f2f2;
+}
+
+#task_table tr:nth-child(even) {
+    background-color: #f9f9f9;
+}
+
+#task_table tr:hover {
+    background-color: #ddd;
+}
+
+
+#task_table {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+#task_table th, #task_table td {
+    border: 1px solid #ddd;
+    padding: 8px;
+    text-align: center;
+    font-weight:600;
+}
+
+#task_table th {
+    background-color: #f2f2f2;
+}
+
+#task_table tr:nth-child(even) {
+    background-color: #f9f9f9;
+}
+
+#task_table tr:hover {
+    background-color: #ddd;
+}
+.modal-body-data-manager {
+    min-height: 0px !important;
+}
+
+.tabulator-cell {
+    display: flex !important;
+    justify-content: space-around;
+    align-items: center;
+}
+
+.tabulator-row {
+    display: flex !important;
+    /* border not overlap */
+    border: 0.5px solid #5f6b68 !important;
+    border-bottom: none !important;
+    border-left: none !important;
+    border-right: none !important;
+}
+
+.tabulator-col {
+    text-align: center !important;
+}
+
+.tabulator-header {
+    border-bottom: none !important;
+}
+
+.progress-bar-container {
+    position: relative;
+    width: 100%;
+    height: 20px;
+    /* Adjust height as needed */
+    background-color: #e0e0e0;
+    /* Background color of the container */
+}
+
+.progress-bar {
+    height: 100%;
+    background-color: #76c7c0;
+    /* Progress bar color */
+}
+
+.progress-text {
+    position: absolute;
+    right: 10px;
+    /* Adjust right padding if needed */
+    top: 50%;
+    transform: translateY(-50%);
+    color: #000;
+    /* Text color */
+    font-weight: bold;
+}

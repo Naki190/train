@@ -1,0 +1,81 @@
+
+
+{% extends 'base.html' %}
+{% block body %}
+<link rel="stylesheet" href="/static/css/home.css" />
+<script src="/static/js/libs/jquery-3.3.1.min.js"></script>
+<div class="main-card mb-3 card animate__animated animate__fadeInDown">
+  <div class="card-body main-home">
+    <div class="main-chart-row">
+      <div class="chart-row" id="chart-apex-row-0">
+        <div class="chart-row-title">
+          <h5 id="chart-apex-accuracy-title-0">Dataset1</h5>
+        </div>
+        <div class="chart-container" id="chart-apex-accuracy-0"></div>
+        <div class="chart-container" id="chart-apex-loss-0"></div>
+      </div>
+      <div class="chart-row" id="chart-apex-row-1">
+        <div class="chart-row-title">
+          <h5 id="chart-apex-accuracy-title-1">Dataset2</h5>
+        </div>
+        <div class="chart-container" id="chart-apex-accuracy-1"></div>
+        <div class="chart-container" id="chart-apex-loss-1"></div>
+      </div>
+      <div class="chart-row" id="chart-apex-row-2">
+        <div class="chart-row-title">
+          <h5 id="chart-apex-accuracy-title-2">Dataset3</h5>
+        </div>
+        <div class="chart-container" id="chart-apex-accuracy-2"></div>
+        <div class="chart-container" id="chart-apex-loss-2"></div>
+      </div>
+      <div class="chart-row" id="chart-apex-row-3">
+        <div class="chart-row-title">
+          <h5 id="chart-apex-accuracy-title-3">Dataset4</h5>
+        </div>
+        <div class="chart-container" id="chart-apex-accuracy-3"></div>
+        <div class="chart-container" id="chart-apex-loss-3"></div>
+      </div>
+      <div class="chart-row" id="chart-apex-row-4">
+        <div class="chart-row-title">
+          <h5 id="chart-apex-accuracy-title-4">Dataset5</h5>
+        </div>
+        <div class="chart-container" id="chart-apex-accuracy-4"></div>
+        <div class="chart-container" id="chart-apex-loss-4"></div>
+      </div>
+    </div>
+  </div>
+  <div class="main-chart-row-footer">
+    <ul class="list-group">
+      <li class="list-group-item">
+        <div class="widget-content p-0">
+          <div class="row">
+            <div class="col-3 border-right">
+              <div id="chart-CPU-home"></div>
+              <div class="text-center-chart">CPU</div>
+            </div>
+            <div class="col-3 border-right">
+              <div id="chart-RAM-home"></div>
+              <div class="text-center-chart">RAM</div>
+            </div>
+            <div class="col-3 border-right">
+              <div id="chart-DISK-home"></div>
+              <div class="text-center-chart">DISK</div>
+            </div>
+            <div class="col-3">
+              <div id="chart-GPU-home"></div>
+              <div class="text-center-chart">GPU</div>
+            </div>
+          </div>
+        </div>
+      </li>
+    </ul>
+  </div>
+</div>
+</div>
+<script src="/static/custom_js/home.js"></script>
+<script src="/static/js/vendors/charts/apex-charts.js"></script>
+<script src="/static/js/scripts-init/charts/apex-charts.js"></script>
+<script src="/static/js/scripts-init/charts/apex-series.js"></script>
+
+
+{% endblock %}

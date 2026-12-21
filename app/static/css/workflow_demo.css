@@ -1,0 +1,267 @@
+
+.app-main   {
+    display: block !important;
+  }
+
+
+h2 {
+    font-size: 30px;
+    text-transform: uppercase;
+    font-weight: 600;
+    margin-bottom: 20px;
+}
+
+p {
+    font-size: 24px;
+    color: #7f8c8d;
+}
+
+
+
+
+
+h1 {
+    text-align: center;
+    color: #2C3E50;
+    margin-bottom: 20px;
+}
+
+
+label {
+    font-weight: 600;
+    width: 130px;
+    margin-bottom: 5px;
+    display: block;
+    color: #34495E;
+}
+
+
+.augmentation-slider {
+    margin-top: 10px;
+    display: flex;
+    align-items: center;
+}
+
+.augmentation-slider output {
+    /* margin-left: 10px; */
+    font-weight: 600;
+}
+
+.split-ratio-container {
+    display: flex;
+    flex-direction: column; /* Stack sliders vertically */
+    gap: 10px; /* Space between each slider */
+    margin-bottom: 20px; /* Space below the split ratio section */
+}
+
+.split-ratio-slider {
+    display: flex;
+    justify-content: space-between; /* Space between label, input, and output */
+    align-items: center; /* Center align the items */
+}
+
+.split-ratio-slider label {
+    margin-right: 10px; /* Space between label and slider */
+    width: 60px; /* Fixed width for the label */
+}
+
+.split-ratio-slider input {
+    flex-grow: 1; /* Allow the slider to take available space */
+    margin-right: 10px; /* Space between slider and output */
+}
+
+.split-ratio-slider output {
+    width: 30px; /* Fixed width for output */
+    text-align: right; /* Align text to the right */
+    font-weight: bold; /* Make the output text bold */
+}
+
+.augmentation-container {
+    display: flex;
+    flex-direction: column; /* Stack sliders vertically */
+    gap: 10px; /* Space between each slider */
+    margin-bottom: 20px; /* Space below the augmentation section */
+}
+
+.augmentation-slider {
+    display: flex;
+    justify-content: space-between; /* Space between label, input, and output */
+    align-items: center; /* Center align the items */
+}
+
+.augmentation-slider label {
+    margin-right: 10px; /* Space between label and slider */
+    width: 100px; /* Fixed width for the label */
+}
+/* .label-fix{
+    width: auto !important;
+} */
+.augmentation-slider input {
+    flex-grow: 1; /* Allow the slider to take available space */
+    margin-right: 10px; /* Space between slider and output */
+}
+
+.augmentation-slider output {
+    width: 40px; /* Fixed width for output */
+    text-align: right; /* Align text to the right */
+    font-weight: bold; /* Make the output text bold */
+}
+
+.progress-bar-container {
+    position: relative;
+    width: 100%;
+    height: 20px; /* Adjust height as needed */
+    background-color: #e0e0e0; /* Background color of the container */
+}
+
+.progress-bar {
+    height: 100%;
+    background-color: #76c7c0; /* Progress bar color */
+}
+
+.progress-text {
+    position: absolute;
+    right: 10px; /* Adjust right padding if needed */
+    top: 50%;
+    transform: translateY(-50%);
+    color: #000; /* Text color */
+    font-weight: bold;
+}
+
+
+
+h2 {
+    text-align: center;
+    margin-top: 30px;
+    color: #2C3E50;
+}
+
+
+
+#status {
+    text-align: center;
+    padding: 20px;
+    font-size: 18px;
+    color: #34495E;
+}
+
+h3 {
+    color: #34495E;
+    margin-top: 20px;
+    margin-bottom: 20px;
+    font-size: 15px;
+    font-weight: 600;
+}
+
+
+
+.progress-bar {
+    height: 20px; /* Height of the bar */
+    background-color: #4CAF50; /* Green color */
+    border-radius: 5px; /* Rounded corners */
+    transition: width 0.5s ease; /* Smooth transition */
+}
+
+.main-ai-training{
+    margin-top: 30px;
+}
+
+
+
+#statusContainer {
+    height: 100%;
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    background-color: #fff; /* Remove any gray background */
+    box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
+}
+
+#statusTable {
+    flex-grow: 1;
+    width: 100%;
+    height: 100%; /* Ensure the table takes full height */
+    background-color: #fff; /* Ensure white background for the table */
+}
+
+/* Tabulator Table Styling */
+.tabulator {
+    height: 100%;
+    width: 100%;
+    border-radius: 0;
+    overflow: hidden;
+}
+
+.tabulator-row {
+    background-color: #fff;
+    border-bottom: 1px solid #ddd;
+
+}
+
+.image-demo{
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    width: 100%;
+    height: 300px;
+    border-radius: 2px;
+    object-fit: contain;
+    
+}
+.drag-over {
+    border: 2px dashed #76c7c0;
+    background-color: rgba(118, 199, 192, 0.1);
+}
+
+
+
+#statusTable_demo {
+    flex-grow: 1;
+    width: 100%;
+    height: 100%; /* Ensure the table takes full height */
+    background-color: #fff; /* Ensure white background for the table */
+}
+.demo-form{
+    padding-right: 15px !important;
+    padding-left: 15px !important;
+    box-shadow: 0 .46875rem 2.1875rem rgba(4, 9, 20, .03), 0 .9375rem 1.40625rem rgba(4, 9, 20, .03), 0 .25rem .53125rem rgba(4, 9, 20, .05), 0 .125rem .1875rem rgba(4, 9, 20, .03);
+    border-width: 10px;
+    transition: all .2s;
+}
+.tabulator-cell{
+    display: flex !important;
+    justify-content: space-around;
+    align-items: center;
+}
+.tabulator-row{
+    display: flex !important;
+}
+
+.tabulator-col{
+    text-align: center !important;
+}
+
+@media (min-width: 992px) {
+  
+    .modal-lg-training,
+    .modal-xl-training {
+      max-width: 70% !important;
+    }
+  
+}
+.font-icon-wrapper{
+    margin: 0 !important;
+}
+.text-data{
+    font-size: 20px !important;
+    margin-top: 10px !important;
+}
+
+
+.row-ai-training{
+    align-items: center;
+}
+
+.custom-file-label{
+    width: 100% !important;
+}

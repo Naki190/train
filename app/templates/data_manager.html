@@ -1,0 +1,107 @@
+{% extends 'app.html' %} {% block title %}
+  <div class="page-title-icon">
+    <i class="pe-7s-magic-wand icon-gradient bg-warm-flame"></i>
+  </div>
+  <div>
+    Data Manager<div class="page-title-subheading">Managing Dataset</div>
+  </div>
+{% endblock %} {% block body %}
+  <link rel="stylesheet" href="/static/css/data_manager.css" />
+  <div class="main-card mb-3 card animate__animated animate__fadeInDown">
+    <div class="card-body main-dataset">
+      <h2>Dataset Register</h2>
+      <form id="datasetForm">
+        <div class="main-card mb-3 card">
+          <div class="card-body">
+            <div class="form-row">
+              <div class="col-md-4">
+                <div class="position-relative form-group">
+                  <label for="datasetName">Dataset Name</label>
+                  <input type="text" id="datasetName" class="form-control" name="datasetName" required />
+                </div>
+              </div>
+              <div class="col-md-4">
+                <div class="position-relative form-group">
+                  <label for="projectName">Project Name</label>
+                  <select class="form-control custom-select" id="projectName" name="projectName" class="form-control" required>
+                    <option value="" disabled selected>Select a Project</option>
+                  </select>
+                </div>
+              </div>
+              <div class="col-md-4">
+                <div class="position-relative form-group">
+                  <label for="datasetImage">Project Image</label>
+                  <div class="custom-file">
+                    <input type="file" id="datasetImage" class="custom-file-input" name="datasetImage" accept=".png, .jpg, .jpeg" required />
+                    <label class="custom-file-label" id="datasetImageLabel" for="datasetImage">Choose file...</label>
+                  </div>
+                  <small class="form-text text-muted">Upload a PNG, JPG, or JPEG file for the project image</small>
+                </div>
+              </div>
+            </div>
+            <div class="form-row">
+              <div class="col-md-4">
+                <div class="position-relative form-group">
+                  <label for="datasetFile">File Upload</label>
+                  <div class="custom-file">
+                    <input type="file" id="datasetFile" class="custom-file-input" name="datasetFile" accept=".zip" />
+                    <label class="custom-file-label" id="datasetFileLabel" for="datasetFile">Choose file...</label>
+                  </div>
+                  <small class="form-text text-muted">Upload a ZIP file containing your dataset</small>
+                </div>
+              </div>
+              <div class="col-md-4">
+                <div class="position-relative form-group">
+                  <label for="datasetType">Dataset Type</label>
+                  <select id="datasetType" class="form-control custom-select" name="datasetType" required>
+                    <option value="" disabled selected>Select Dataset Type</option>
+                    <option value="raw">Raw Dataset</option>
+                    <option value="green">Green Dataset</option>
+                    <option value="blue">Blue Dataset</option>
+                    <option value="red">Red Dataset</option>
+                  </select>
+                  <small class="form-text text-muted">Choose the type of dataset to process</small>
+                </div>
+              </div>
+              <div class="col-md-4">
+                <div class="position-relative form-group">
+                  <label>Label Dataset</label>
+                  <div class="custom-control custom-switch mt-2">
+                    <input type="checkbox" class="custom-control-input" id="completeAllTasks" name="completeAllTasks" />
+                    <label class="custom-control-label" for="completeAllTasks">Complete All Tasks</label>
+                  </div>
+                  <small class="form-text text-muted">Enable to process all tasks automatically</small>
+                </div>
+              </div>
+            </div>
+            <div class="position-relative form-group">
+              <label for="datasetDescription">Dataset Description</label>
+              <textarea id="datasetDescription" class="form-control" name="datasetDescription" required></textarea>
+            </div>
+
+            <button type="submit" class="submit-btn mt-2 btn btn-primary">Register Dataset</button>
+          </div>
+        </div>
+      </form>
+      <h3>Dataset</h3>
+      
+      <div class="search-wrapper mb-3">
+        <div class="input-holder">
+          <input type="text" class="search-input" placeholder="Type to search" id="search_input_dataset" />
+          <button class="search-icon"><span></span></button>
+        </div>
+        <button class="close"></button>
+      </div>
+      <div id="datasetTable"></div>
+      <br />
+      <br />
+      <br />
+      <br />
+      <h3>Task Manager</h3>
+      <div id="task_table"></div>
+    </div>
+  </div>
+  <link href="/static/css/lib/tabulator.min.css" rel="stylesheet" />
+  <script type="text/javascript" src="/static/js/libs/tabulator.min.js"></script>
+  <script src="/static/custom_js/data_manager.js"></script>
+{% endblock %}

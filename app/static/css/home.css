@@ -1,0 +1,55 @@
+.main-chart-row {
+    /* height: fit-content; */
+    width: 100%;
+    display: -webkit-box !important;
+    overflow-x: scroll;
+    white-space: nowrap;
+    overflow-y: hidden;
+    display: block;
+    /* -webkit-overflow-scrolling: touch !important; */
+    height: fit-content;
+    margin-top: 20px;
+    margin-bottom: 20px;
+    border: 1px solid rgba(0, 0, 0, .125);
+    border-radius: 5px;
+    padding: 10px;
+    
+}
+.app-main{
+    display: block !important;
+}
+.chart-row{
+    margin-right: 10px;
+    display: inline-block;
+    border: 1px solid rgba(0, 0, 0, .125);
+    border-radius: 5px;
+    padding: 10px;
+    
+}
+
+.main-chart-row::-webkit-scrollbar {
+    height: 10px;
+}
+.main-chart-row::-webkit-scrollbar-thumb {
+    background-image: linear-gradient(-45deg, #a89ff7, #6ed0fd);
+    border-radius: 50px;
+
+}
+.main-chart-row::-webkit-scrollbar-track {
+    background: #cac8c8;
+    border-radius: 50px;
+}
+.chart-container {
+    float: none;
+    display: inline-block;
+}
+.chart-row-title{
+    margin: -10px;
+    padding: 10px 10px 0px 10px;
+    border-bottom: 1px solid rgba(0, 0, 0, .125);
+    margin-bottom: 15px;
+}
+.chart-row-title h5{
+    font-weight: 600;
+    text-transform: uppercase;
+}

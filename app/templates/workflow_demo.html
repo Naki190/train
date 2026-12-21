@@ -1,0 +1,99 @@
+{% extends 'app.html' %} {% block title %}
+<div class="page-title-icon">
+    <i class="pe-7s-magic-wand icon-gradient bg-warm-flame"></i>
+</div>
+<div>
+    Workflow Demo
+    <div class="page-title-subheading">Workflow Demo</div>
+</div>
+{% endblock %} {% block body %}
+<link rel="stylesheet" href="/static/css/workflow_demo.css" />
+<script src="/static/js/libs/tabulator.min.js"></script>
+<link rel="stylesheet" href="/static/css/lib/tabulator.min.css" />
+<div class="main-card card mb-3 animate__animated animate__fadeInDown">
+    <div class="card-body">     
+        <h2>Workflow Demo</h2>
+        <div class="main-card card">
+            <div class="card-body">
+                <form id="DemoForm">
+                    <div class="form-row">
+                        <div class="col-md-6 demo-form">
+                            <div class="position-relative form-group">
+                                <label for="datasetFile">Upload Image</label>
+                                <img
+                                    src="assets/images/upload.png"
+                                    id="image_input"
+                                    alt="Workflow Image"
+                                    class="image-demo mb-3"
+                                />
+                                <label for="workflow_names">Workflow Name</label>
+                                <select
+                                    id="workflow_names"
+                                    class="form-control"
+                                    name="workflow_names"
+                                    required
+                                >
+                                    <option value="1" selected>Workflow 1</option>
+                                    <option value="2">Workflow 2</option>
+                                    <option value="3">Workflow 3</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="col-md-6 demo-form">
+                            <div class="position-relative form-group">
+                                <label for="dataset_id">Output Image</label>
+                                <img
+                                    src="assets/images/no_image.png"
+                                    data-toggle="modal"
+                                    data-target=".image-output-modal"
+                                    id="image_output"
+                                    alt="Workflow Image"
+                                    class="image-demo mb-3"
+                                />
+                                <label for="output-detail">Output</label>
+                                <textarea
+                                    id="output-detail"
+                                    class="form-control"
+                                    name="output-detail"
+                                    rows="1"
+                                ></textarea>
+                            </div>
+                        </div>
+                    </div>
+                </form>
+                <h2>Workflow Manager</h2>
+                <div class="row">
+                    <div class="col-md-6">
+                        <div class="search-wrapper mb-3">
+                            <div class="input-holder">
+                                <input
+                                    type="text"
+                                    class="search-input"
+                                    placeholder="Type to search"
+                                    id="search_input_workflow"
+                                />
+                                <button class="search-icon"><span></span></button>
+                            </div>
+                            <button class="close"></button>
+                        </div>
+                    </div>
+                    <div class="col-md-6 d-flex align-items-center justify-content-end cursor-pointer">
+                        <div class="d-inline-block ">
+                            <div aria-haspopup="true" aria-expanded="false" class="icon-body" >
+                                <div class="font-icon-wrapper">
+                                    <i class="pe-7s-note icon-gradient bg-info" id="register-workflow"></i>
+                                </div>
+                                <span class="tooltip-text">Upload Workflow</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div id="statusTable_workflow"></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="/static/custom_js/workflow_demo.js"></script>
+{% endblock %}

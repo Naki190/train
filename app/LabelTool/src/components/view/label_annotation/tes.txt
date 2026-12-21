@@ -1,0 +1,87 @@
+    const [visibleData, setVisibleData] = useState<any[]>([]);
+    const [page, setPage] = useState(1);
+    const [isLoading, setIsLoading] = useState(false);
+    const [hasMore, setHasMore] = useState(true);
+    const itemsPerPage = 15;
+    const preloadThreshold = 0.8; // 80% of scroll height triggers next load
+    const loadMoreData = () => {
+        if (isLoading || !hasMore) return;
+        setIsLoading(true);
+        try {
+            const startIndex = (page - 1) * itemsPerPage;
+            const endIndex = startIndex + itemsPerPage;
+            // Slice new items
+            const newItems = data.slice(startIndex, endIndex);
+            setVisibleData(prevItems =>
+                page === 1
+                    ? newItems
+                    : [...prevItems, ...newItems]
+            );
+            // Check if we've reached the end of data
+            if (newItems.length < itemsPerPage) {
+                setHasMore(false);
+            }
+            setPage(prevPage => prevPage + 1);
+        } catch (error) {
+            console.error('Error loading more data:', error);
+            setHasMore(false);
+        } finally {
+            setIsLoading(false);
+        }
+    };
+
+    // Advanced scroll event handler
+    const handleScroll = () => {
+        if (!scrollRef.current) return;
+        const { scrollTop, scrollHeight, clientHeight } = scrollRef.current;
+        const scrollPosition = scrollTop + clientHeight;
+        const scrollPercentage = scrollPosition / scrollHeight;
+        // Trigger load more when scroll reaches threshold
+        if (scrollPercentage >= preloadThreshold && hasMore && !isLoading) {
+            loadMoreData();
+        }
+    };
+    // Initial data load
+    useEffect(() => {
+        if (!scrollRef.current) return;
+        const { scrollTop, scrollHeight, clientHeight } = scrollRef.current;
+        const scrollPosition = scrollTop + clientHeight;
+        const scrollPercentage = scrollPosition / scrollHeight;
+        // if scrollPercentage is 1 and scrollPosition is less than 877, setVisibleData to empty array
+        if (scrollPercentage === 1 && scrollPosition <= 877) {
+            setVisibleData([]);
+            setPage(1);
+            setHasMore(true);
+            loadMoreData();
+        }
+
+    }, [data]);
+
+    useEffect(() => {
+        if (ids) {
+            const scrollToElement = (retryCount = 10) => {
+                const element = document.getElementById(`item-${ids}`);
+                if (element) {
+                    element.scrollIntoView({ behavior: "smooth", block: "center" });
+                    // Reset visible data and load more when scrolling to element
+                } else if (retryCount > 0) {
+                    setTimeout(() => scrollToElement(retryCount - 1), 100);
+                } else {
+                    console.warn(`Element with id "item-${ids}" not found after retries.`);
+                }
+            };
+
+            scrollToElement();
+        }
+    }, [ids]);
+    // Scroll event listener
+    useEffect(() => {
+        const scrollContainer = scrollRef.current;
+        if (!scrollContainer) return;
+
+        scrollContainer.addEventListener('scroll', handleScroll);
+        return () => {
+            scrollContainer.removeEventListener('scroll', handleScroll);
+        };
+
+    }, [handleScroll]);

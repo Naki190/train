@@ -1,0 +1,69 @@
+{% extends 'app.html' %}
+
+{% block title %}
+<div class="page-title-icon">
+  <i class="pe-7s-magic-wand icon-gradient bg-warm-flame"></i>
+</div>
+<div>
+  Project Manager<div class="page-title-subheading">Managing AI Projects</div>
+</div>
+{% endblock %}
+{% block body %}
+<link rel="stylesheet" href="/static/css/project_manager.css" />
+<div class="main-card mb-3 card animate__animated animate__fadeInDown">
+  <div class="card-body main-project">
+    <h2>Project Register</h2>
+    <div class="main-card mb-3 card">
+      <div class="card-body">
+        <form id="projectForm">
+          <div class="form-row">
+            <div class="col-md-4  position-relative form-group">
+              <label class="mr-sm-2 mb-2" for="projectName">Project Name</label>
+              <input type="text" id="projectName" class="form-control" name="projectName" required />
+            </div>
+            <div class="col-md-3">
+              <div class="position-relative form-group">
+                <label for="datasetImage">Project Image</label>
+                <div class="custom-file">
+                  <input type="file" id="datasetImage" class="custom-file-input" name="datasetImage" accept=".png, .jpg, .jpeg" required />
+                  <label class="custom-file-label" id="datasetImageLabel" for="datasetImage">Choose file...</label>
+                </div>
+                <small class="form-text text-muted">Upload a PNG, JPG, or JPEG file for the project image</small>
+              </div>
+            </div>
+            <div class="col-md-4  position-relative form-group">
+              <label class="mr-sm-2 mb-2" for="projectDescription">Project Description</label>
+              <input type="text" id="projectDescription" class="form-control" name="projectDescription"
+                required> 
+              </input>
+            </div>
+            <div class="col-md-1 position-relative form-group btn-bottom-prject">
+              <button class="btn btn-primary w-100" type="submit">Register</button>
+            </div>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <div class="divider"></div>
+    <h3>Registered Projects</h3>
+    <table id="projectTable">
+      <thead>
+        <tr>
+          <th>Project Name</th>
+          <th>Project Image</th>
+          <th>Project Description</th>
+          <th>Number of Datasets</th>
+          <th>Number of Trainings</th>
+          <th>Created</th>
+          <th>Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        <!-- Rows will be added dynamically here -->
+      </tbody>
+    </table>
+  </div>
+</div>
+<script src="/static/custom_js/project_manager.js"></script>
+{% endblock %}

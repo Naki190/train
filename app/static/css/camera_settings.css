@@ -1,0 +1,34 @@
+
+.img-obj-fit-setting{
+    width: 100% !important;
+    height: 62dvh !important;
+    object-fit: fill !important;
+}
+#image-container {
+    position: relative;
+    /* display: inline-block; */
+}
+
+.rectangle {
+    position: absolute;
+    border: 2px solid red;
+    background-color: rgba(255, 0, 0, 0.2);
+    cursor: move;
+}
+
+.resizer {
+    position: absolute;
+    width: 10px;
+    height: 10px;
+    background: red;
+    cursor: nwse-resize;
+}
+
+.resizer.bottom-right {
+    bottom: 0;
+    right: 0;
+}
+#canvas_s {
+    border: 1px solid black;
+    cursor: crosshair;
+}

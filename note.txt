@@ -1,0 +1,10 @@
+3. Cách nâng cấp để đạt độ chính xác TUYỆT ĐỐI (Cao nhất có thể)
+Cấp độ 1: Triệt tiêu trôi Timer & Rút ngắn độ trễ phát hiện (Khuyên dùng ngay)
+Bật timeBeginPeriod(1): Gọi API đa phương tiện của Windows để hạ độ phân giải timer hệ điều hành từ 15.6ms xuống chuẩn 1.0ms.
+Bộ đếm chính xác cao (HighResolutionDelay): Kết hợp Stopwatch và Thread.SpinWait cho những mili-giây cuối để đảm bảo canh đúng từng 1ms (không phụ thuộc vào ThreadPool của Windows).
+Giảm nhịp quét nhận diện: Hạ chu kỳ quét bộ nhớ từ 15ms xuống 2ms - 3ms, giúp bắt trúng khoảnh khắc bạn vừa bấm chiêu gần như ngay lập tức.
+Cấp độ 2: Đếm Frame động tác trực tiếp trong bộ nhớ (Frame-Perfect)
+Thay vì chỉ đo thời gian bằng mili-giây, Auto có thể đọc trực tiếp biến đếm Frame động tác của nhân vật trong KNpc (Frame hiện tại của chiêu thức). Khi nhân vật nhảy đúng tới frame mong muốn (ví dụ frame 4/6), Auto lập tức kích hoạt lệnh ngắt ngay tại nhịp đó.
+
+
+nếu áp dụng cấp độ 2 thì nên bỏ cấp 1 không?
