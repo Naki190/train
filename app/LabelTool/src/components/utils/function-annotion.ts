@@ -415,7 +415,15 @@ export const checkAnnotation = (
             );
         }
         if (datasetType === "red") {
-            return annotationBegin[0].data.mask.length !== dataAnnotation[0].length;
+            const prevMasks = annotationBegin[0]?.data?.mask || [];
+            const nextMasks = dataAnnotation[0] || [];
+            if (prevMasks.length !== nextMasks.length) return true;
+            return prevMasks.some(
+                (m: any, i: number) =>
+                    m?.id !== nextMasks[i]?.id ||
+                    m?.strokeId !== nextMasks[i]?.strokeId ||
+                    m?.tag?.id !== nextMasks[i]?.tag?.id
+            );
         }
         if (annotationBegin.length !== dataAnnotation[0].length) {
             return true;

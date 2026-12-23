@@ -583,10 +583,11 @@ export function useExclusionMask({
 export interface LabelToolbarConfig {
   active: boolean;
   kind?: "brush" | "polygon";
-  mode?: "None" | "draw" | "erase";
-  setMode?: (mode: "None" | "draw" | "erase") => void;
+  mode?: "None" | "draw" | "erase" | "wand";
+  setMode?: (mode: "None" | "draw" | "erase" | "wand") => void;
   brushSize?: number;
   setBrushSize?: (size: number) => void;
+  wandTolerance?: number;
   activeTagName?: string;
   activeTagColor?: string;
   canUndo?: boolean;
@@ -596,7 +597,7 @@ export interface LabelToolbarConfig {
   onClose?: () => void;
 }
 
-const LABEL_WIDTH_PRESETS = [1, 3, 5, 10, 15, 20, 30, 40, 50];
+const LABEL_WIDTH_PRESETS = [1, 3, 5, 10, 15, 20, 30, 40, 50, 75, 100];
 
 interface MaskToolbarProps {
   maskState: ReturnType<typeof useExclusionMask>;
@@ -656,19 +657,31 @@ export const MaskToolbar: React.FC<MaskToolbarProps> = ({ maskState, labelToolba
           {labelToolbar.kind === "brush" && (
             <>
               <button
-                title="Draw Defect (Shift+Drag = Straight Line)"
+                title="Brush (B) — Shift+Drag = Straight Line"
                 className={btnCls(labelToolbar.mode === "draw")}
                 onClick={() => labelToolbar.setMode?.("draw")}
               >
                 <Pencil size={15} />
               </button>
               <button
-                title="Erase Defect (E)"
+                title="Magic Wand (W) — Click & Drag outward to expand; stops at brush frame & mask"
+                className={btnCls(labelToolbar.mode === "wand")}
+                onClick={() => labelToolbar.setMode?.("wand")}
+              >
+                <Wand2 size={15} />
+              </button>
+              <button
+                title="Eraser (E) — Pixel-accurate; Shift+Drag = Straight Erase"
                 className={btnCls(labelToolbar.mode === "erase")}
                 onClick={() => labelToolbar.setMode?.("erase")}
               >
                 <Eraser size={15} />
               </button>
+              {labelToolbar.mode === "wand" && (labelToolbar.wandTolerance || 0) > 0 && (
+                <span className="px-1.5 py-0.5 bg-blue-600 text-white rounded text-[11px] font-semibold">
+                  Tol: {labelToolbar.wandTolerance}
+                </span>
+              )}
 
               {typeof labelToolbar.brushSize === "number" && labelToolbar.setBrushSize && (
                 <div className="flex items-center gap-1 pl-1 border-l border-gray-300">
@@ -703,7 +716,7 @@ export const MaskToolbar: React.FC<MaskToolbarProps> = ({ maskState, labelToolba
                   <button
                     title="Increase Brush Size"
                     onClick={() =>
-                      labelToolbar.setBrushSize?.(Math.min(50, (labelToolbar.brushSize || 10) + 1))
+                      labelToolbar.setBrushSize?.(Math.min(100, (labelToolbar.brushSize || 10) + 1))
                     }
                     className="w-5 h-5 flex items-center justify-center bg-white border border-gray-300 rounded hover:bg-gray-200 font-bold"
                   >

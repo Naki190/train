@@ -12,6 +12,8 @@ export interface Mask {
   tag: Tag;
 }
 
+export type SegToolMode = 'None' | 'draw' | 'erase' | 'wand';
+
 interface SegStore {
   selectedTag: number;
   selectedMaskId: string | null;
@@ -34,8 +36,8 @@ interface SegStore {
   maskSize: number;
   showSettings: boolean;
   tagsSegTool: Tag[];
-    mode: 'None' | 'draw' | 'erase';
-    statusSaveSegTool: boolean;
+  mode: SegToolMode;
+  statusSaveSegTool: boolean;
   setSelectedTag: (selectedTag: number) => void;
   setSelectedMaskId: (selectedMaskId: string | null) => void;
   setMasks: (masks: Mask[]) => void;
@@ -48,7 +50,7 @@ interface SegStore {
   setStagePos: (stagePos: { x: number; y: number }) => void;
   setMaskSize: (maskSize: number) => void;
   setShowSettings: (showSettings: boolean) => void;
-  setMode: (mode: 'None' | 'draw' | 'erase') => void;
+  setMode: (mode: SegToolMode) => void;
   setTagsSegTool: (tags: Tag[]) => void;
   setStatusSaveSegTool: (statusSaveSegTool: boolean) => void;
 }

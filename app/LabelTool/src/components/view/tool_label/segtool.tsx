@@ -1,34 +1,58 @@
-import { useState, useEffect, useRef } from "react";
-import { Stage, Layer, Image, Group, Rect, Line, Ellipse } from "react-konva";
+import { useState, useEffect, useRef, useCallback } from "react";
+import { Stage, Layer, Image, Group, Rect, Line, Ellipse, Circle } from "react-konva";
+import Konva from "konva";
 import useImage from "use-image";
 import { useParams } from "react-router-dom";
 import { useMainStore } from "../../store/main-store";
-import { Eraser, Eye, EyeOff, Pencil, RotateCw, SlidersHorizontal } from "lucide-react";
+import { Eraser, Eye, EyeOff, Pencil, RotateCw, SlidersHorizontal, Wand2 } from "lucide-react";
 import { zoomImage } from "../../utils/load-image";
-import { v4 as uuidv4 } from 'uuid';
-import { useSegStore } from "../../store/seg-store";
+import { v4 as uuidv4 } from "uuid";
+import { useSegStore, Mask } from "../../store/seg-store";
 import { getOriginalCoordinatesForMask, reverseGetOriginalCoordinatesForMask } from "../../utils/function-seg";
 import { useAnnotationStore } from "../../store/annotation-store";
 import { MaskToolbar, useExclusionMask } from "./MaskToolbar";
+import { extractImagePixels } from "../../utils/mask-engine";
+import {
+  DefectDims,
+  computeDefectDimensions,
+  drawDefectSegment,
+  extractConnectedComponentsToMasks,
+  rasterizeMasksToLabelMap,
+  renderDefectOverlayCanvas,
+  runDefectMagicWandBFS,
+  stageToGrid,
+  stampDefectCircle,
+} from "../../utils/defect-mask-engine";
+import { Tag } from "../../store/annotation-store";
 
 interface FreeDrawProps {
   imageUrl: string;
 }
 
+const MAX_BRUSH_SIZE = 100;
+
 const FreeDraw: React.FC<FreeDrawProps> = ({ imageUrl }) => {
   const { datasetId } = useParams();
+  const stageRef = useRef<Konva.Stage>(null);
   const [isDrawing, setIsDrawing] = useState(false);
   const [isPanning, setIsPanning] = useState(false);
   const [isCtrlPressed, setIsCtrlPressed] = useState(false);
   const [lastPointerPosition, setLastPointerPosition] = useState({ x: 0, y: 0 });
-  const lastDefectPtRef = useRef<{ x: number; y: number } | null>(null);
+  const [cursorStagePos, setCursorStagePos] = useState<{ x: number; y: number } | null>(null);
+  const [labelWandTolerance, setLabelWandTolerance] = useState<number>(0);
+
+  const lastDefectGridPtRef = useRef<{ gx: number; gy: number } | null>(null);
   const defectLineStartRef = useRef<{ x: number; y: number } | null>(null);
+  const wandSeedGridRef = useRef<{ gx: number; gy: number } | null>(null);
+  const wandBaseMapRef = useRef<Uint16Array | null>(null);
+
   const [defectPreviewLine, setDefectPreviewLine] = useState<{
     x0: number;
     y0: number;
     x1: number;
     y1: number;
   } | null>(null);
+
   const [image] = useImage(imageUrl, "anonymous");
   const { containerSize } = useMainStore();
   const { imageSize, annotionDetail, spaceKey } = useAnnotationStore();
@@ -46,7 +70,7 @@ const FreeDraw: React.FC<FreeDrawProps> = ({ imageUrl }) => {
     showSettings, setShowSettings,
     tagsSegTool,
     mode, setMode,
-    selectedMaskId
+    selectedMaskId,
   } = useSegStore();
   const [showOriginalImage, setShowOriginalImage] = useState(true);
 
@@ -56,146 +80,177 @@ const FreeDraw: React.FC<FreeDrawProps> = ({ imageUrl }) => {
     image,
   });
 
-  const toNormalized = (stageX: number, stageY: number) => {
-    const nx = (stageX - imageSegTool.x) / Math.max(1, imageSegTool.width);
-    const ny = (stageY - imageSegTool.y) / Math.max(1, imageSegTool.height);
-    return {
-      nx: Math.max(0, Math.min(1, nx)),
-      ny: Math.max(0, Math.min(1, ny)),
-    };
-  };
+  // Raster engine state for high-FPS defect painting, pixel-exact erasing & Magic Wand
+  const [defectDims, setDefectDims] = useState<DefectDims>({ width: 512, height: 512 });
+  const [defectOverlayCanvas, setDefectOverlayCanvas] = useState<HTMLCanvasElement | null>(null);
+  const labelMapRef = useRef<Uint16Array | null>(null);
+  const tagByCodeRef = useRef<Map<number, Tag>>(new Map());
+  const codeByTagIdRef = useRef<Map<string, number>>(new Map());
+  const imagePixelsRef = useRef<Uint8ClampedArray | null>(null);
+  const overlayCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const masksRef = useRef<Mask[]>(masks);
+  const internalCommitRef = useRef(false);
 
-  // Clip defect brush stamp against exclusion mask so defect annotation NEVER spills into masked zones
-  const isDefectStampBlocked = (cx: number, cy: number) => {
-    const { nx, ny } = toNormalized(cx, cy);
-    return maskState.isMaskedAtNormalized(nx, ny);
-  };
-
-  const masksRef = useRef<any[]>(masks);
-  const currentStrokeIdRef = useRef<string | null>(null);
   useEffect(() => {
     masksRef.current = masks;
   }, [masks]);
 
-  const buildDefectStampsAlongSegment = (
-    x0: number,
-    y0: number,
-    x1: number,
-    y1: number,
-    strokeId?: string
-  ) => {
-    const stamps: any[] = [];
-    const activeStrokeId = strokeId || currentStrokeIdRef.current || uuidv4();
-    const dist = Math.hypot(x1 - x0, y1 - y0);
-    const step = Math.max(1, maskSize * 0.3);
-    const steps = Math.max(1, Math.ceil(dist / step));
-    for (let i = 0; i <= steps; i++) {
-      const t = i / steps;
-      const sx = x0 + (x1 - x0) * t;
-      const sy = y0 + (y1 - y0) * t;
-      if (!isDefectStampBlocked(sx, sy)) {
-        stamps.push({
-          x: sx - maskSize / 2,
-          y: sy - maskSize / 2,
-          width: maskSize,
-          height: maskSize,
-          id: uuidv4(),
-          strokeId: activeStrokeId,
-          mode: 'draw',
-          tag: tagsSegTool[selectedTag],
-        });
-      }
-    }
-    return stamps;
+  /** Exact pointer position in Konva stage coordinates — immune to zoom/pan/DPI drift. */
+  const getStagePointer = (stage: Konva.Stage | null) => {
+    if (!stage) return null;
+    const ptr = stage.getPointerPosition();
+    if (!ptr) return null;
+    const transform = stage.getAbsoluteTransform().copy().invert();
+    return transform.point(ptr);
   };
 
-  // Accurate eraser: removes stamps whose center lies within exact eraser radius (maskSize / 2)
-  const eraseMasksAlongSegment = (currentMasks: any[], x0: number, y0: number, x1: number, y1: number) => {
-    const radius = Math.max(1, maskSize / 2);
-    const r2 = radius * radius;
-    const dist = Math.hypot(x1 - x0, y1 - y0);
-    const step = Math.max(1, radius * 0.4);
-    const steps = Math.max(1, Math.ceil(dist / step));
-    const samplePts: Array<{ x: number; y: number }> = [];
-    for (let i = 0; i <= steps; i++) {
-      const t = i / steps;
-      samplePts.push({ x: x0 + (x1 - x0) * t, y: y0 + (y1 - y0) * t });
-    }
-    return currentMasks.filter((m) => {
-      const cx = m.x + m.width / 2;
-      const cy = m.y + m.height / 2;
-      for (let i = 0; i < samplePts.length; i++) {
-        const dx = cx - samplePts[i].x;
-        const dy = cy - samplePts[i].y;
-        if (dx * dx + dy * dy <= r2) {
-          return false;
-        }
-      }
-      return true;
-    });
-  };
+  const toNormalized = useCallback(
+    (stageX: number, stageY: number) => {
+      const nx = (stageX - imageSegTool.x) / Math.max(1, imageSegTool.width);
+      const ny = (stageY - imageSegTool.y) / Math.max(1, imageSegTool.height);
+      return {
+        nx: Math.max(0, Math.min(1, nx)),
+        ny: Math.max(0, Math.min(1, ny)),
+      };
+    },
+    [imageSegTool]
+  );
 
-  const commitDefectMasks = (newMasks: any[], pushNewStep: boolean) => {
-    masksRef.current = newMasks;
-    setMasks(newMasks);
-    const newOriginalMasks = newMasks.map(mask => ({
-      ...mask,
-      x: getOriginalCoordinatesForMask(mask.x, mask.y, mask.width, mask.height, imageSegTool, imageSize).x,
-      y: getOriginalCoordinatesForMask(mask.x, mask.y, mask.width, mask.height, imageSegTool, imageSize).y,
-      width: getOriginalCoordinatesForMask(mask.x, mask.y, mask.width, mask.height, imageSegTool, imageSize).width,
-      height: getOriginalCoordinatesForMask(mask.x, mask.y, mask.width, mask.height, imageSegTool, imageSize).height,
-    }));
-    setOriginalMasks(newOriginalMasks);
-    const newHistory = history.slice(0, historyStep + 1);
-    if (pushNewStep) {
-      newHistory.push(newMasks);
-      setHistory(newHistory);
-      setHistoryStep(historyStep + 1);
-    } else {
-      newHistory[historyStep] = newMasks;
-      setHistory(newHistory);
-    }
-  };
+  const repaintDefectOverlay = useCallback(
+    (buf?: Uint16Array | null, dimsOverride?: DefectDims, selId?: string | null) => {
+      const activeBuf = buf ?? labelMapRef.current;
+      const dims = dimsOverride ?? defectDims;
+      if (!activeBuf || dims.width <= 0 || dims.height <= 0) return;
 
-  // Get coordinates relative to original image
-  useEffect(() => {
-    try {
-      if (annotionDetail.annotations != null && annotionDetail.annotations[0].data != undefined && tagsSegTool.length > 0 && imageSegTool.width > 0 && imageSegTool.height > 0 && !spaceKey) {
-        setOriginalMasks(annotionDetail.annotations[0].data.mask);
-        const convert_masks = annotionDetail.annotations[0].data.mask.map((mask: any) => ({
+      const activeSelId = selId !== undefined ? selId : selectedMaskId;
+      const selectedList = activeSelId
+        ? masksRef.current.filter((m) => m.strokeId === activeSelId || m.id === activeSelId)
+        : null;
+
+      const canvas = renderDefectOverlayCanvas(
+        activeBuf,
+        tagByCodeRef.current,
+        dims.width,
+        dims.height,
+        selectedList,
+        imageSegTool,
+        overlayCanvasRef.current || undefined
+      );
+      overlayCanvasRef.current = canvas;
+
+      // Clone so react-konva reliably detects image reference update
+      const clone = document.createElement("canvas");
+      clone.width = dims.width;
+      clone.height = dims.height;
+      const cctx = clone.getContext("2d");
+      if (cctx) cctx.drawImage(canvas, 0, 0);
+      setDefectOverlayCanvas(clone);
+    },
+    [defectDims, imageSegTool, selectedMaskId]
+  );
+
+  /** Resolve or allocate a numeric code for the currently selected Tag. */
+  const getActiveTagCode = useCallback((): number => {
+    const activeTag = tagsSegTool[selectedTag];
+    if (!activeTag) return 0;
+    const key = String(activeTag.id ?? activeTag.name);
+    const existing = codeByTagIdRef.current.get(key);
+    if (existing !== undefined) {
+      tagByCodeRef.current.set(existing, activeTag);
+      return existing;
+    }
+    const nextCode = tagByCodeRef.current.size + 1;
+    codeByTagIdRef.current.set(key, nextCode);
+    tagByCodeRef.current.set(nextCode, activeTag);
+    return nextCode;
+  }, [tagsSegTool, selectedTag]);
+
+  /** Convert stage-pixel brush diameter into working raster-grid diameter. */
+  const getGridBrushDiameter = useCallback(() => {
+    if (imageSegTool.width <= 0 || imageSegTool.height <= 0) return maskSize;
+    const scaleX = defectDims.width / imageSegTool.width;
+    const scaleY = defectDims.height / imageSegTool.height;
+    return Math.max(1, maskSize * ((scaleX + scaleY) * 0.5));
+  }, [maskSize, imageSegTool, defectDims]);
+
+  /**
+   * Commit current `labelMapRef` into connected-component `masks` + `originalMasks`
+   * so EVERY contiguous same-label defect region = 1 single Annotation entry.
+   */
+  const commitLabelMapToStore = useCallback(
+    (pushNewStep: boolean) => {
+      if (!labelMapRef.current || imageSegTool.width <= 0 || imageSegTool.height <= 0) return;
+
+      const newMasks = extractConnectedComponentsToMasks(
+        labelMapRef.current,
+        tagByCodeRef.current,
+        imageSegTool,
+        defectDims,
+        uuidv4
+      );
+
+      internalCommitRef.current = true;
+      masksRef.current = newMasks;
+      setMasks(newMasks);
+
+      const newOriginalMasks = newMasks.map((mask) => {
+        const orig = getOriginalCoordinatesForMask(
+          mask.x,
+          mask.y,
+          mask.width,
+          mask.height,
+          imageSegTool,
+          imageSize
+        );
+        return {
           ...mask,
-          x: reverseGetOriginalCoordinatesForMask(mask.x, mask.y, mask.width, mask.height, imageSegTool, imageSize).x,
-          y: reverseGetOriginalCoordinatesForMask(mask.x, mask.y, mask.width, mask.height, imageSegTool, imageSize).y,
-          width: reverseGetOriginalCoordinatesForMask(mask.x, mask.y, mask.width, mask.height, imageSegTool, imageSize).width,
-          height: reverseGetOriginalCoordinatesForMask(mask.x, mask.y, mask.width, mask.height, imageSegTool, imageSize).height,
-        }));
-        setMasks(convert_masks);
+          x: orig.x,
+          y: orig.y,
+          width: orig.width,
+          height: orig.height,
+        };
+      });
+      setOriginalMasks(newOriginalMasks);
+
+      const baseHistory = history.length === 0 ? [[]] : history.slice(0, historyStep + 1);
+      if (pushNewStep) {
+        baseHistory.push(newMasks);
+        const trimmed = baseHistory.slice(-40);
+        setHistory(trimmed);
+        setHistoryStep(trimmed.length - 1);
+      } else {
+        baseHistory[baseHistory.length - 1] = newMasks;
+        setHistory(baseHistory);
       }
-    } catch (error) {
-      console.log(error);
-    }
-  }, [annotionDetail, imageSegTool, imageSize, tagsSegTool, spaceKey]);
 
+      repaintDefectOverlay(labelMapRef.current, defectDims);
+    },
+    [
+      imageSegTool,
+      defectDims,
+      imageSize,
+      history,
+      historyStep,
+      setMasks,
+      setOriginalMasks,
+      setHistory,
+      setHistoryStep,
+      repaintDefectOverlay,
+    ]
+  );
+
+  // Extract image RGBA pixels & working dims whenever source image changes
   useEffect(() => {
-    const adjustedSize = Math.ceil(maskSize * zoom);
+    if (!image) return;
+    const dims = computeDefectDimensions(
+      image.naturalWidth || image.width,
+      image.naturalHeight || image.height
+    );
+    setDefectDims(dims);
+    imagePixelsRef.current = extractImagePixels(image, dims.width, dims.height);
+  }, [image]);
 
-    if (isCtrlPressed) {
-      document.body.style.cursor = isPanning ? 'grabbing' : 'grab';
-    } else if (maskState.isMaskEditing) {
-      document.body.style.cursor = 'crosshair';
-    } else if (mode === 'None') {
-      document.body.style.cursor = `default`;
-    } else if (mode === 'draw') {
-      document.body.style.cursor = `url('data:image/svg+xml;utf8,${encodeURIComponent(
-        `<svg xmlns="http://www.w3.org/2000/svg" width="${adjustedSize}" height="${adjustedSize}" viewBox="0 0 ${adjustedSize} ${adjustedSize}" fill="black" stroke="black" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="0" y="0" width="${adjustedSize}" height="${adjustedSize}" fill="black"/></svg>`
-      )}') ${adjustedSize / 2} ${adjustedSize / 2}, auto`;
-    } else if (mode === 'erase') {
-      document.body.style.cursor = `url('data:image/svg+xml;utf8,${encodeURIComponent(
-        `<svg xmlns="http://www.w3.org/2000/svg" width="${adjustedSize}" height="${adjustedSize}" viewBox="0 0 ${adjustedSize} ${adjustedSize}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="0" y="0" width="${adjustedSize}" height="${adjustedSize}" fill="none" stroke="currentColor"/><path d="M${adjustedSize * 0.25} ${adjustedSize * 0.5}L${adjustedSize * 0.5} ${adjustedSize * 0.75}"/></svg>`
-      )}') ${adjustedSize / 2} ${adjustedSize / 2}, auto`;
-    }
-  }, [mode, maskSize, zoom, isCtrlPressed, isPanning, maskState.isMaskEditing]);
-
+  // Fit image inside container
   useEffect(() => {
     if (image && containerSize.width && containerSize.height) {
       const containerRatio = containerSize.width / containerSize.height;
@@ -216,23 +271,136 @@ const FreeDraw: React.FC<FreeDrawProps> = ({ imageUrl }) => {
     }
   }, [image, containerSize, setImageSegTool]);
 
+  // Load saved annotations from backend when switching image
+  useEffect(() => {
+    try {
+      if (
+        annotionDetail.annotations != null &&
+        annotionDetail.annotations[0]?.data != undefined &&
+        tagsSegTool.length > 0 &&
+        imageSegTool.width > 0 &&
+        imageSegTool.height > 0 &&
+        !spaceKey
+      ) {
+        const rawMasks = annotionDetail.annotations[0].data.mask || [];
+        setOriginalMasks(rawMasks);
+        const convert_masks: Mask[] = rawMasks.map((mask: any) => {
+          const rev = reverseGetOriginalCoordinatesForMask(
+            mask.x,
+            mask.y,
+            mask.width,
+            mask.height,
+            imageSegTool,
+            imageSize
+          );
+          return {
+            ...mask,
+            x: rev.x,
+            y: rev.y,
+            width: rev.width,
+            height: rev.height,
+          };
+        });
+        setMasks(convert_masks);
+        setHistory([convert_masks]);
+        setHistoryStep(0);
+      }
+    } catch (error) {
+      console.log(error);
+    }
+  }, [annotionDetail, imageSegTool, imageSize, tagsSegTool, spaceKey]);
+
+  // Keep raster buffer synced whenever `masks` changes externally (image load, delete in sidebar, undo/redo)
+  useEffect(() => {
+    if (internalCommitRef.current) {
+      internalCommitRef.current = false;
+      return;
+    }
+    if (imageSegTool.width <= 0 || imageSegTool.height <= 0 || defectDims.width <= 0) return;
+
+    const { labelMap, tagByCode, codeByTagId } = rasterizeMasksToLabelMap(
+      masks,
+      tagsSegTool,
+      imageSegTool,
+      defectDims
+    );
+    labelMapRef.current = labelMap;
+    tagByCodeRef.current = tagByCode;
+    codeByTagIdRef.current = codeByTagId;
+    repaintDefectOverlay(labelMap, defectDims);
+  }, [masks, tagsSegTool, imageSegTool, defectDims, repaintDefectOverlay]);
+
+  // Repaint selection highlight when user clicks an annotation in the right panel
+  useEffect(() => {
+    if (labelMapRef.current) {
+      repaintDefectOverlay(labelMapRef.current, defectDims, selectedMaskId);
+    }
+  }, [selectedMaskId, defectDims, repaintDefectOverlay]);
+
+  // Reset per-image state
   useEffect(() => {
     if (!spaceKey) {
       setSelectedTag(0);
-      setMode('None');
+      setMode("None");
       setCanDraw(false);
       setHistoryStep(0);
       setHistory([]);
       setMasks([]);
       setOriginalMasks([]);
       setShowOriginalImage(true);
-      lastDefectPtRef.current = null;
+      lastDefectGridPtRef.current = null;
     }
   }, [spaceKey]);
 
+  // Undo / Redo helpers
+  const performUndo = useCallback(() => {
+    if (historyStep > 0) {
+      const nextStep = historyStep - 1;
+      const prevMasks = history[nextStep] || [];
+      setHistoryStep(nextStep);
+      masksRef.current = prevMasks;
+      setMasks(prevMasks);
+      const newOriginalMasks = prevMasks.map((mask) => {
+        const orig = getOriginalCoordinatesForMask(
+          mask.x,
+          mask.y,
+          mask.width,
+          mask.height,
+          imageSegTool,
+          imageSize
+        );
+        return { ...mask, x: orig.x, y: orig.y, width: orig.width, height: orig.height };
+      });
+      setOriginalMasks(newOriginalMasks);
+    }
+  }, [history, historyStep, imageSegTool, imageSize, setHistoryStep, setMasks, setOriginalMasks]);
+
+  const performRedo = useCallback(() => {
+    if (historyStep < history.length - 1) {
+      const nextStep = historyStep + 1;
+      const nextMasks = history[nextStep] || [];
+      setHistoryStep(nextStep);
+      masksRef.current = nextMasks;
+      setMasks(nextMasks);
+      const newOriginalMasks = nextMasks.map((mask) => {
+        const orig = getOriginalCoordinatesForMask(
+          mask.x,
+          mask.y,
+          mask.width,
+          mask.height,
+          imageSegTool,
+          imageSize
+        );
+        return { ...mask, x: orig.x, y: orig.y, width: orig.width, height: orig.height };
+      });
+      setOriginalMasks(newOriginalMasks);
+    }
+  }, [history, historyStep, imageSegTool, imageSize, setHistoryStep, setMasks, setOriginalMasks]);
+
+  // Keyboard shortcuts
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Control' || e.key === 'Meta') {
+      if (e.key === "Control" || e.key === "Meta") {
         setIsCtrlPressed(true);
       }
       if (maskState.isMaskEditing) return;
@@ -240,66 +408,47 @@ const FreeDraw: React.FC<FreeDrawProps> = ({ imageUrl }) => {
       for (let i = 0; i < tagsSegTool.length; i++) {
         if (e.key === (i + 1).toString()) {
           setSelectedTag(i);
-          setMode('draw');
+          setMode("draw");
           setCanDraw(true);
         }
       }
-      if (e.key === 'e') {
-        setMode('erase');
+      const lower = e.key.toLowerCase();
+      if (lower === "b" && !e.ctrlKey && !e.metaKey) {
+        setMode("draw");
         setCanDraw(true);
       }
-      if ((e.ctrlKey || e.metaKey) && e.key === 'z') {
-        if (historyStep > 0) {
-          setHistoryStep(historyStep - 1);
-          setMasks(history[historyStep - 1]);
-          const newOriginalMasks = history[historyStep - 1].map(mask => ({
-            ...mask,
-            x: getOriginalCoordinatesForMask(mask.x, mask.y, mask.width, mask.height, imageSegTool, imageSize).x,
-            y: getOriginalCoordinatesForMask(mask.x, mask.y, mask.width, mask.height, imageSegTool, imageSize).y,
-            width: getOriginalCoordinatesForMask(mask.x, mask.y, mask.width, mask.height, imageSegTool, imageSize).width,
-            height: getOriginalCoordinatesForMask(mask.x, mask.y, mask.width, mask.height, imageSegTool, imageSize).height,
-          }));
-          setOriginalMasks(newOriginalMasks);
-        }
+      if (lower === "w" && !e.ctrlKey && !e.metaKey) {
+        setMode("wand");
+        setCanDraw(true);
       }
-      if ((e.ctrlKey || e.metaKey) && e.key === 'y') {
-        if (historyStep < history.length - 1) {
-          setHistoryStep(historyStep + 1);
-          setMasks(history[historyStep + 1]);
-          const newOriginalMasks = history[historyStep + 1].map(mask => ({
-            ...mask,
-            x: getOriginalCoordinatesForMask(mask.x, mask.y, mask.width, mask.height, imageSegTool, imageSize).x,
-            y: getOriginalCoordinatesForMask(mask.x, mask.y, mask.width, mask.height, imageSegTool, imageSize).y,
-            width: getOriginalCoordinatesForMask(mask.x, mask.y, mask.width, mask.height, imageSegTool, imageSize).width,
-            height: getOriginalCoordinatesForMask(mask.x, mask.y, mask.width, mask.height, imageSegTool, imageSize).height,
-          }));
-          setOriginalMasks(newOriginalMasks);
-        }
+      if (lower === "e" && !e.ctrlKey && !e.metaKey) {
+        setMode("erase");
+        setCanDraw(true);
       }
-      if (e.key === '+' || e.key === '=') {
-        if (showSettings) {
-          document.getElementById('increase-size')?.click();
-        } else if (maskSize < 50) {
-          setMaskSize(Math.min(50, maskSize + 1));
-        }
+      if ((e.ctrlKey || e.metaKey) && lower === "z") {
+        e.preventDefault();
+        performUndo();
       }
-      if (e.key === '`') {
+      if ((e.ctrlKey || e.metaKey) && lower === "y") {
+        e.preventDefault();
+        performRedo();
+      }
+      if (e.key === "+" || e.key === "=" || e.key === "]") {
+        setMaskSize(Math.min(MAX_BRUSH_SIZE, maskSize + 2));
+      }
+      if (e.key === "-" || e.key === "_" || e.key === "[") {
+        setMaskSize(Math.max(1, maskSize - 2));
+      }
+      if (e.key === "`") {
         setShowSettings(!showSettings);
       }
-      if (e.key === 'q' || e.key === 'Q') {
+      if (lower === "q" && !e.ctrlKey && !e.metaKey) {
         setShowOriginalImage(!showOriginalImage);
-      }
-      if (e.key === '-' || e.key === '_') {
-        if (showSettings) {
-          document.getElementById('decrease-size')?.click();
-        } else if (maskSize > 1) {
-          setMaskSize(Math.max(1, maskSize - 1));
-        }
       }
     };
 
     const handleKeyUp = (e: KeyboardEvent) => {
-      if (e.key === 'Control' || e.key === 'Meta') {
+      if (e.key === "Control" || e.key === "Meta") {
         setIsCtrlPressed(false);
       }
       for (let i = 0; i < tagsSegTool.length; i++) {
@@ -309,32 +458,44 @@ const FreeDraw: React.FC<FreeDrawProps> = ({ imageUrl }) => {
       }
     };
 
-    window.addEventListener('keydown', handleKeyDown);
-    window.addEventListener('keyup', handleKeyUp);
+    window.addEventListener("keydown", handleKeyDown);
+    window.addEventListener("keyup", handleKeyUp);
     return () => {
-      window.removeEventListener('keydown', handleKeyDown);
-      window.removeEventListener('keyup', handleKeyUp);
+      window.removeEventListener("keydown", handleKeyDown);
+      window.removeEventListener("keyup", handleKeyUp);
     };
   }, [
-    historyStep, history, canDraw, setCanDraw, setHistoryStep, setMasks, setOriginalMasks,
-    setMode, setSelectedTag, tagsSegTool, showSettings, maskSize, showOriginalImage,
-    setShowOriginalImage, maskState.isMaskEditing
+    maskState.isMaskEditing,
+    tagsSegTool,
+    maskSize,
+    showSettings,
+    showOriginalImage,
+    performUndo,
+    performRedo,
+    setSelectedTag,
+    setMode,
+    setCanDraw,
+    setMaskSize,
+    setShowSettings,
   ]);
 
   const handleMouseDown = (e: any) => {
-    // Ignore right-click (handled by context menu)
     if (e.evt?.button === 2) return;
+    const stage = e.target.getStage() as Konva.Stage | null;
+    if (!stage) return;
 
-    if (isCtrlPressed) {
+    if (isCtrlPressed || e.evt?.button === 1) {
       setIsPanning(true);
-      const pos = e.target.getStage().getPointerPosition();
-      setLastPointerPosition({ x: pos.x, y: pos.y });
+      const pos = stage.getPointerPosition();
+      if (pos) setLastPointerPosition({ x: pos.x, y: pos.y });
       return;
     }
 
-    const pos = e.target.getStage().getPointerPosition();
-    const mouseX = (pos.x - stagePos.x) / zoom;
-    const mouseY = (pos.y - stagePos.y) / zoom;
+    const pt = getStagePointer(stage);
+    if (!pt) return;
+    const mouseX = pt.x;
+    const mouseY = pt.y;
+    setCursorStagePos({ x: mouseX, y: mouseY });
 
     const insideImage =
       mouseX >= imageSegTool.x &&
@@ -351,60 +512,104 @@ const FreeDraw: React.FC<FreeDrawProps> = ({ imageUrl }) => {
       return;
     }
 
-    if (!canDraw) return;
+    if (!canDraw || mode === "None") return;
+
+    // Ensure raster buffer exists
+    if (!labelMapRef.current) {
+      labelMapRef.current = new Uint16Array(defectDims.width * defectDims.height);
+    }
+
     setIsDrawing(true);
 
-    // Assign a single strokeId for the entire drag/line gesture so 1 stroke = 1 Annotation item
-    const newStrokeId = uuidv4();
-    currentStrokeIdRef.current = newStrokeId;
+    // Magic Wand mode (gradual drag-to-expand BFS, stops at Exclusion Mask & same-tag boundary)
+    if (mode === "wand") {
+      const code = getActiveTagCode();
+      if (code === 0 || !imagePixelsRef.current) return;
+      const { gx, gy } = stageToGrid(mouseX, mouseY, imageSegTool, defectDims);
+      wandSeedGridRef.current = { gx, gy };
+      wandBaseMapRef.current = new Uint16Array(labelMapRef.current);
+      setLabelWandTolerance(14);
 
-    // Hold Shift + click & drag => straight line starting at THIS click point (never from previous stroke!)
-    if (e.evt?.shiftKey && (mode === 'draw' || mode === 'erase')) {
+      const filled = runDefectMagicWandBFS(
+        imagePixelsRef.current,
+        wandBaseMapRef.current,
+        defectDims.width,
+        defectDims.height,
+        gx,
+        gy,
+        14,
+        code,
+        maskState.isMaskedAtNormalized
+      );
+      labelMapRef.current = filled;
+      repaintDefectOverlay(filled, defectDims);
+      return;
+    }
+
+    // Hold Shift + click & drag => straight line (Brush or Eraser)
+    if (e.evt?.shiftKey && (mode === "draw" || mode === "erase")) {
       defectLineStartRef.current = { x: mouseX, y: mouseY };
       setDefectPreviewLine({ x0: mouseX, y0: mouseY, x1: mouseX, y1: mouseY });
-      lastDefectPtRef.current = { x: mouseX, y: mouseY };
+      lastDefectGridPtRef.current = stageToGrid(mouseX, mouseY, imageSegTool, defectDims);
       return;
     }
 
     defectLineStartRef.current = null;
     setDefectPreviewLine(null);
-    lastDefectPtRef.current = { x: mouseX, y: mouseY };
 
-    if (mode === 'draw') {
-      if (!isDefectStampBlocked(mouseX, mouseY)) {
-        const stamp = {
-          x: mouseX - maskSize / 2,
-          y: mouseY - maskSize / 2,
-          width: maskSize,
-          height: maskSize,
-          id: uuidv4(),
-          strokeId: newStrokeId,
-          mode: 'draw',
-          tag: tagsSegTool[selectedTag],
-        };
-        commitDefectMasks([...masksRef.current, stamp], true);
-      }
-    } else if (mode === 'erase') {
-      const newMasks = eraseMasksAlongSegment(masksRef.current, mouseX, mouseY, mouseX, mouseY);
-      commitDefectMasks(newMasks, true);
+    const { gx, gy } = stageToGrid(mouseX, mouseY, imageSegTool, defectDims);
+    lastDefectGridPtRef.current = { gx, gy };
+    const radiusGrid = getGridBrushDiameter() / 2;
+
+    if (mode === "draw") {
+      const code = getActiveTagCode();
+      if (code === 0) return;
+      stampDefectCircle(
+        labelMapRef.current,
+        defectDims.width,
+        defectDims.height,
+        gx,
+        gy,
+        radiusGrid,
+        code,
+        maskState.isMaskedAtNormalized
+      );
+      repaintDefectOverlay(labelMapRef.current, defectDims);
+    } else if (mode === "erase") {
+      stampDefectCircle(
+        labelMapRef.current,
+        defectDims.width,
+        defectDims.height,
+        gx,
+        gy,
+        radiusGrid,
+        0
+      );
+      repaintDefectOverlay(labelMapRef.current, defectDims);
     }
   };
 
   const handleMouseMove = (e: any) => {
-    const pos = e.target.getStage().getPointerPosition();
+    const stage = e.target.getStage() as Konva.Stage | null;
+    if (!stage) return;
+    const rawPos = stage.getPointerPosition();
+    if (!rawPos) return;
 
-    if (isPanning && isCtrlPressed) {
+    if (isPanning) {
       const newPos = {
-        x: stagePos.x + (pos.x - lastPointerPosition.x),
-        y: stagePos.y + (pos.y - lastPointerPosition.y),
+        x: stagePos.x + (rawPos.x - lastPointerPosition.x),
+        y: stagePos.y + (rawPos.y - lastPointerPosition.y),
       };
       setStagePos(newPos);
-      setLastPointerPosition({ x: pos.x, y: pos.y });
+      setLastPointerPosition({ x: rawPos.x, y: rawPos.y });
       return;
     }
 
-    const mouseX = (pos.x - stagePos.x) / zoom;
-    const mouseY = (pos.y - stagePos.y) / zoom;
+    const pt = getStagePointer(stage);
+    if (!pt) return;
+    const mouseX = pt.x;
+    const mouseY = pt.y;
+    setCursorStagePos({ x: mouseX, y: mouseY });
 
     if (maskState.isMaskEditing) {
       const { nx, ny } = toNormalized(mouseX, mouseY);
@@ -412,99 +617,166 @@ const FreeDraw: React.FC<FreeDrawProps> = ({ imageUrl }) => {
       return;
     }
 
-    if (!isDrawing || !canDraw) return;
+    if (!isDrawing || !canDraw || !labelMapRef.current) return;
 
-    const x = Math.min(Math.max(mouseX, imageSegTool.x), imageSegTool.x + imageSegTool.width);
-    const y = Math.min(Math.max(mouseY, imageSegTool.y), imageSegTool.y + imageSegTool.height);
+    const clampedX = Math.min(Math.max(mouseX, imageSegTool.x), imageSegTool.x + imageSegTool.width);
+    const clampedY = Math.min(Math.max(mouseY, imageSegTool.y), imageSegTool.y + imageSegTool.height);
+
+    // Live Magic Wand expansion as user drags outward from seed point
+    if (mode === "wand") {
+      if (!wandSeedGridRef.current || !wandBaseMapRef.current || !imagePixelsRef.current) return;
+      const code = getActiveTagCode();
+      if (code === 0) return;
+      const { gx, gy } = stageToGrid(clampedX, clampedY, imageSegTool, defectDims);
+      const dist = Math.hypot(gx - wandSeedGridRef.current.gx, gy - wandSeedGridRef.current.gy);
+      const tol = Math.min(255, Math.round(14 + dist * 0.85));
+      setLabelWandTolerance(tol);
+
+      const filled = runDefectMagicWandBFS(
+        imagePixelsRef.current,
+        wandBaseMapRef.current,
+        defectDims.width,
+        defectDims.height,
+        wandSeedGridRef.current.gx,
+        wandSeedGridRef.current.gy,
+        tol,
+        code,
+        maskState.isMaskedAtNormalized
+      );
+      labelMapRef.current = filled;
+      repaintDefectOverlay(filled, defectDims);
+      return;
+    }
 
     // Live straight-line preview when Shift-dragging
     if (defectLineStartRef.current) {
       setDefectPreviewLine({
         x0: defectLineStartRef.current.x,
         y0: defectLineStartRef.current.y,
-        x1: x,
-        y1: y,
+        x1: clampedX,
+        y1: clampedY,
       });
       return;
     }
 
-    const prev = lastDefectPtRef.current || { x, y };
-    lastDefectPtRef.current = { x, y };
+    const curGrid = stageToGrid(clampedX, clampedY, imageSegTool, defectDims);
+    const prevGrid = lastDefectGridPtRef.current || curGrid;
+    lastDefectGridPtRef.current = curGrid;
+    const diameterGrid = getGridBrushDiameter();
 
-    if (mode === 'draw') {
-      const stamps = buildDefectStampsAlongSegment(
-        prev.x,
-        prev.y,
-        x,
-        y,
-        currentStrokeIdRef.current || undefined
+    if (mode === "draw") {
+      const code = getActiveTagCode();
+      if (code === 0) return;
+      drawDefectSegment(
+        labelMapRef.current,
+        defectDims.width,
+        defectDims.height,
+        prevGrid.gx,
+        prevGrid.gy,
+        curGrid.gx,
+        curGrid.gy,
+        diameterGrid,
+        code,
+        maskState.isMaskedAtNormalized
       );
-      if (stamps.length > 0) {
-        commitDefectMasks([...masksRef.current, ...stamps], false);
-      }
-    } else if (mode === 'erase') {
-      const newMasks = eraseMasksAlongSegment(masksRef.current, prev.x, prev.y, x, y);
-      if (newMasks.length !== masksRef.current.length) {
-        commitDefectMasks(newMasks, false);
-      }
+      repaintDefectOverlay(labelMapRef.current, defectDims);
+    } else if (mode === "erase") {
+      drawDefectSegment(
+        labelMapRef.current,
+        defectDims.width,
+        defectDims.height,
+        prevGrid.gx,
+        prevGrid.gy,
+        curGrid.gx,
+        curGrid.gy,
+        diameterGrid,
+        0
+      );
+      repaintDefectOverlay(labelMapRef.current, defectDims);
     }
   };
 
   const handleMouseUp = (e: any) => {
-    const stage = e?.target?.getStage?.();
-    const pos = stage?.getPointerPosition?.();
+    const stage = e?.target?.getStage?.() as Konva.Stage | null;
+    const pt = stage ? getStagePointer(stage) : null;
 
     if (maskState.isMaskEditing) {
-      if (pos) {
-        const mouseX = (pos.x - stagePos.x) / zoom;
-        const mouseY = (pos.y - stagePos.y) / zoom;
-        const { nx, ny } = toNormalized(mouseX, mouseY);
+      if (pt) {
+        const { nx, ny } = toNormalized(pt.x, pt.y);
         maskState.onMaskPointerUp(nx, ny, Boolean(e.evt?.shiftKey));
       } else {
         maskState.onMaskPointerUp();
       }
-    } else if (defectLineStartRef.current) {
-      const start = defectLineStartRef.current;
-      let endX = defectPreviewLine?.x1 ?? start.x;
-      let endY = defectPreviewLine?.y1 ?? start.y;
-      if (pos) {
-        const mx = (pos.x - stagePos.x) / zoom;
-        const my = (pos.y - stagePos.y) / zoom;
-        endX = Math.min(Math.max(mx, imageSegTool.x), imageSegTool.x + imageSegTool.width);
-        endY = Math.min(Math.max(my, imageSegTool.y), imageSegTool.y + imageSegTool.height);
-      }
-      if (mode === 'draw') {
-        const stamps = buildDefectStampsAlongSegment(
-          start.x,
-          start.y,
-          endX,
-          endY,
-          currentStrokeIdRef.current || uuidv4()
-        );
-        if (stamps.length > 0) {
-          commitDefectMasks([...masksRef.current, ...stamps], true);
-        }
-      } else if (mode === 'erase') {
-        const newMasks = eraseMasksAlongSegment(masksRef.current, start.x, start.y, endX, endY);
-        commitDefectMasks(newMasks, true);
-      }
-      defectLineStartRef.current = null;
-      setDefectPreviewLine(null);
+      setIsDrawing(false);
+      setIsPanning(false);
+      return;
     }
 
-    currentStrokeIdRef.current = null;
+    if (isDrawing && labelMapRef.current) {
+      if (defectLineStartRef.current) {
+        const start = defectLineStartRef.current;
+        let endX = defectPreviewLine?.x1 ?? start.x;
+        let endY = defectPreviewLine?.y1 ?? start.y;
+        if (pt) {
+          endX = Math.min(Math.max(pt.x, imageSegTool.x), imageSegTool.x + imageSegTool.width);
+          endY = Math.min(Math.max(pt.y, imageSegTool.y), imageSegTool.y + imageSegTool.height);
+        }
+        const g0 = stageToGrid(start.x, start.y, imageSegTool, defectDims);
+        const g1 = stageToGrid(endX, endY, imageSegTool, defectDims);
+        const diameterGrid = getGridBrushDiameter();
+
+        if (mode === "draw") {
+          const code = getActiveTagCode();
+          if (code > 0) {
+            drawDefectSegment(
+              labelMapRef.current,
+              defectDims.width,
+              defectDims.height,
+              g0.gx,
+              g0.gy,
+              g1.gx,
+              g1.gy,
+              diameterGrid,
+              code,
+              maskState.isMaskedAtNormalized
+            );
+          }
+        } else if (mode === "erase") {
+          drawDefectSegment(
+            labelMapRef.current,
+            defectDims.width,
+            defectDims.height,
+            g0.gx,
+            g0.gy,
+            g1.gx,
+            g1.gy,
+            diameterGrid,
+            0
+          );
+        }
+        defectLineStartRef.current = null;
+        setDefectPreviewLine(null);
+      }
+
+      // Extract merged connected components (1 contiguous defect = 1 Annotation) and push history
+      commitLabelMapToStore(true);
+    }
+
+    wandSeedGridRef.current = null;
+    wandBaseMapRef.current = null;
+    setLabelWandTolerance(0);
     setIsDrawing(false);
     setIsPanning(false);
   };
 
   const handleWheel = (e: any) => {
-    if (e.evt.shiftKey) {
-      const delta = e.evt.deltaY > 0 ? -2 : 2;
+    // Support BOTH Alt+Scroll and Shift+Scroll to resize brush/eraser smoothly
+    if (e.evt.altKey || e.evt.shiftKey) {
+      const step = e.evt.deltaY > 0 ? -2 : 2;
       if (maskState.isMaskEditing) {
-        maskState.setBrushWidth(Math.max(2, Math.min(160, maskState.brushWidth + delta)));
+        maskState.setBrushWidth(Math.max(2, Math.min(160, maskState.brushWidth + step)));
       } else {
-        const newSize = Math.max(1, Math.min(50, maskSize + (delta > 0 ? 1 : -1)));
-        setMaskSize(newSize);
+        setMaskSize(Math.max(1, Math.min(MAX_BRUSH_SIZE, maskSize + step)));
       }
       e.evt.preventDefault();
     } else {
@@ -521,9 +793,33 @@ const FreeDraw: React.FC<FreeDrawProps> = ({ imageUrl }) => {
     setStagePos({ x: 0, y: 0 });
   };
 
+  // Compute CSS cursor strictly on the stage wrapper (never document.body)
+  const stageCursor = isCtrlPressed
+    ? isPanning
+      ? "grabbing"
+      : "grab"
+    : maskState.isMaskEditing
+      ? "crosshair"
+      : mode === "wand"
+        ? "crosshair"
+        : mode === "draw" || mode === "erase"
+          ? "none"
+          : "default";
+
+  const showCanvasRingCursor =
+    !isCtrlPressed &&
+    !isPanning &&
+    !maskState.isMaskEditing &&
+    (mode === "draw" || mode === "erase") &&
+    cursorStagePos !== null;
+
+  const activeTagColor = tagsSegTool[selectedTag]?.color || "#ef4444";
+
   return (
     <div
       className="relative"
+      style={{ cursor: stageCursor }}
+      onMouseLeave={() => setCursorStagePos(null)}
       onContextMenu={(e) => {
         e.preventDefault();
         maskState.openContextMenu(e.clientX, e.clientY);
@@ -533,52 +829,47 @@ const FreeDraw: React.FC<FreeDrawProps> = ({ imageUrl }) => {
       <MaskToolbar
         maskState={maskState}
         labelToolbar={{
-          active: mode === 'draw' || mode === 'erase',
-          kind: 'brush',
+          active: mode === "draw" || mode === "erase" || mode === "wand",
+          kind: "brush",
           mode,
           setMode: (nextMode) => {
             setMode(nextMode);
-            setCanDraw(nextMode !== 'None');
+            setCanDraw(nextMode !== "None");
             maskState.setIsMaskEditing(false);
           },
           brushSize: maskSize,
           setBrushSize: setMaskSize,
+          wandTolerance: labelWandTolerance,
           activeTagName: tagsSegTool[selectedTag]?.name,
-          activeTagColor: tagsSegTool[selectedTag]?.color,
+          activeTagColor,
           canUndo: historyStep > 0,
-          onUndo: () => {
-            if (historyStep > 0) {
-              const prevMasks = history[historyStep - 1] || [];
-              setHistoryStep(historyStep - 1);
-              masksRef.current = prevMasks;
-              setMasks(prevMasks);
-              const newOriginalMasks = prevMasks.map((mask) => ({
-                ...mask,
-                x: getOriginalCoordinatesForMask(mask.x, mask.y, mask.width, mask.height, imageSegTool, imageSize).x,
-                y: getOriginalCoordinatesForMask(mask.x, mask.y, mask.width, mask.height, imageSegTool, imageSize).y,
-                width: getOriginalCoordinatesForMask(mask.x, mask.y, mask.width, mask.height, imageSegTool, imageSize).width,
-                height: getOriginalCoordinatesForMask(mask.x, mask.y, mask.width, mask.height, imageSegTool, imageSize).height,
-              }));
-              setOriginalMasks(newOriginalMasks);
+          onUndo: performUndo,
+          onClear: () => {
+            if (labelMapRef.current) {
+              labelMapRef.current.fill(0);
+              commitLabelMapToStore(true);
             }
           },
-          onClear: () => {
-            commitDefectMasks([], true);
-          },
           onClose: () => {
-            setMode('None');
+            setMode("None");
             setCanDraw(false);
           },
         }}
       />
 
-      <button className="absolute z-10 top-2 left-2 p-3" onClick={handleReset}>
+      <button className="absolute z-10 top-2 left-2 p-3 cursor-pointer" onClick={handleReset}>
         <RotateCw size={25} className="text-orange-400 hover:text-orange-800" />
       </button>
-      <button className="absolute z-10 top-2 right-0 p-3" onClick={() => setShowSettings(!showSettings)}>
+      <button
+        className="absolute z-10 top-2 right-0 p-3 cursor-pointer"
+        onClick={() => setShowSettings(!showSettings)}
+      >
         <SlidersHorizontal size={25} className="text-blue-400 hover:text-blue-800" />
       </button>
-      <button className="absolute z-10 top-2 right-10 p-3" onClick={() => setShowOriginalImage(!showOriginalImage)}>
+      <button
+        className="absolute z-10 top-2 right-10 p-3 cursor-pointer"
+        onClick={() => setShowOriginalImage(!showOriginalImage)}
+      >
         {showOriginalImage ? (
           <Eye size={25} className="text-green-400 hover:text-green-800" />
         ) : (
@@ -586,40 +877,88 @@ const FreeDraw: React.FC<FreeDrawProps> = ({ imageUrl }) => {
         )}
       </button>
 
-      {!maskState.isMaskEditing && (mode === 'draw' || mode === 'erase') && (
-        <div className="absolute z-10 top-12 left-2 bg-black/70 text-white px-3 py-1 rounded-md flex items-center text-xs">
-          <span className="font-medium mr-1">Size:</span>
-          <span className="font-bold">{maskSize}</span>
-          <span className="ml-2 opacity-75">(Shift+Drag = Line)</span>
+      {!maskState.isMaskEditing && (mode === "draw" || mode === "erase" || mode === "wand") && (
+        <div className="absolute z-10 top-12 left-2 bg-black/70 text-white px-3 py-1 rounded-md flex items-center text-xs pointer-events-none">
+          {mode === "wand" ? (
+            <>
+              <span className="font-medium mr-1">Magic Wand</span>
+              <span className="ml-1 opacity-80">(Click &amp; Drag to expand)</span>
+            </>
+          ) : (
+            <>
+              <span className="font-medium mr-1">{mode === "erase" ? "Eraser:" : "Brush:"}</span>
+              <span className="font-bold">{maskSize}px</span>
+              <span className="ml-2 opacity-75">(Alt/Shift+Scroll = Size, Shift+Drag = Line)</span>
+            </>
+          )}
         </div>
       )}
 
       {showSettings && (
-        <div className="absolute top-12 right-14 z-20 bg-white p-6 rounded-xl shadow-2xl border border-gray-100">
-          <div className="flex items-center gap-4 mb-5">
+        <div
+          className="absolute top-12 right-14 z-20 bg-white p-6 rounded-xl shadow-2xl border border-gray-100 cursor-default"
+          onMouseDown={(e) => e.stopPropagation()}
+        >
+          <div className="flex items-center gap-3 mb-5">
             <button
-              className={`px-5 py-2.5 rounded-lg font-medium transition-all duration-200 ${mode === 'draw' ? 'bg-gradient-to-r from-blue-500 to-blue-600 text-white shadow-md hover:shadow-blue-200' : 'bg-gray-100 text-gray-700 hover:bg-gray-200'}`}
-              onClick={() => { setMode('draw'); setCanDraw(true); maskState.setIsMaskEditing(false); }}
+              className={`px-4 py-2 rounded-lg font-medium transition-all duration-200 ${
+                mode === "draw"
+                  ? "bg-gradient-to-r from-blue-500 to-blue-600 text-white shadow-md"
+                  : "bg-gray-100 text-gray-700 hover:bg-gray-200"
+              }`}
+              onClick={() => {
+                setMode("draw");
+                setCanDraw(true);
+                maskState.setIsMaskEditing(false);
+              }}
             >
               <div className="flex items-center">
-                <Pencil size={16} className="mr-2" />
-                Pen
+                <Pencil size={15} className="mr-1.5" />
+                Brush (B)
               </div>
             </button>
             <button
-              className={`px-5 py-2.5 rounded-lg font-medium transition-all duration-200 ${mode === 'erase' ? 'bg-gradient-to-r from-blue-500 to-blue-600 text-white shadow-md hover:shadow-blue-200' : 'bg-gray-100 text-gray-700 hover:bg-gray-200'}`}
-              onClick={() => { setMode('erase'); setCanDraw(true); maskState.setIsMaskEditing(false); }}
+              className={`px-4 py-2 rounded-lg font-medium transition-all duration-200 ${
+                mode === "wand"
+                  ? "bg-gradient-to-r from-blue-500 to-blue-600 text-white shadow-md"
+                  : "bg-gray-100 text-gray-700 hover:bg-gray-200"
+              }`}
+              onClick={() => {
+                setMode("wand");
+                setCanDraw(true);
+                maskState.setIsMaskEditing(false);
+              }}
             >
               <div className="flex items-center">
-                <Eraser size={16} className="mr-2" />
-                Eraser
+                <Wand2 size={15} className="mr-1.5" />
+                Wand (W)
+              </div>
+            </button>
+            <button
+              className={`px-4 py-2 rounded-lg font-medium transition-all duration-200 ${
+                mode === "erase"
+                  ? "bg-gradient-to-r from-blue-500 to-blue-600 text-white shadow-md"
+                  : "bg-gray-100 text-gray-700 hover:bg-gray-200"
+              }`}
+              onClick={() => {
+                setMode("erase");
+                setCanDraw(true);
+                maskState.setIsMaskEditing(false);
+              }}
+            >
+              <div className="flex items-center">
+                <Eraser size={15} className="mr-1.5" />
+                Eraser (E)
               </div>
             </button>
           </div>
           <div className="p-4 bg-gray-50 rounded-xl border border-gray-200 shadow-inner">
             <p className="mb-3 font-medium text-gray-700 flex items-center">
               <Pencil size={18} className="mr-2 text-blue-500" />
-              Pen Size: <span className="ml-2 px-2 py-0.5 bg-blue-100 text-blue-700 font-semibold rounded-md">{maskSize}</span>
+              Brush / Eraser Size:{" "}
+              <span className="ml-2 px-2 py-0.5 bg-blue-100 text-blue-700 font-semibold rounded-md">
+                {maskSize}
+              </span>
             </p>
             <div className="flex items-center gap-4 mb-3">
               <button
@@ -634,12 +973,12 @@ const FreeDraw: React.FC<FreeDrawProps> = ({ imageUrl }) => {
                 value={maskSize}
                 onChange={(e) => setMaskSize(Number(e.target.value))}
                 min={1}
-                max={50}
+                max={MAX_BRUSH_SIZE}
                 step={1}
                 className="flex-1 h-2 bg-gradient-to-r from-blue-200 to-blue-400 rounded-lg appearance-none cursor-pointer accent-blue-600"
               />
               <button
-                onClick={() => setMaskSize(Math.min(50, maskSize + 1))}
+                onClick={() => setMaskSize(Math.min(MAX_BRUSH_SIZE, maskSize + 1))}
                 className="w-8 h-8 flex items-center justify-center bg-gray-100 hover:bg-gray-200 rounded-lg text-gray-700 font-medium"
                 id="increase-size"
               >
@@ -648,14 +987,15 @@ const FreeDraw: React.FC<FreeDrawProps> = ({ imageUrl }) => {
             </div>
             <div className="flex justify-between text-xs text-gray-600 mt-2 font-medium">
               <span className="bg-gray-100 px-2 py-1 rounded-md">1</span>
-              <span className="bg-gray-100 px-2 py-1 rounded-md">25</span>
               <span className="bg-gray-100 px-2 py-1 rounded-md">50</span>
+              <span className="bg-gray-100 px-2 py-1 rounded-md">100</span>
             </div>
           </div>
         </div>
       )}
 
       <Stage
+        ref={stageRef}
         width={containerSize.width}
         height={containerSize.height}
         onMouseDown={handleMouseDown}
@@ -675,23 +1015,18 @@ const FreeDraw: React.FC<FreeDrawProps> = ({ imageUrl }) => {
             width={imageSegTool.width}
             height={imageSegTool.height}
           />
-          {/* Defect annotation layer */}
-          <Group opacity={showOriginalImage ? 1 : 0}>
-            {masks.map((mask) => (
-              <Rect
-                key={mask.id}
-                x={mask.x}
-                y={mask.y}
-                width={mask.width}
-                height={mask.height}
-                fill={mask.tag?.color || 'black'}
-                opacity={0.5}
-                globalCompositeOperation={mask.mode === 'erase' ? 'destination-out' : 'source-over'}
-                stroke={(mask.strokeId === selectedMaskId || mask.id === selectedMaskId) ? '#2563eb' : undefined}
-                strokeWidth={(mask.strokeId === selectedMaskId || mask.id === selectedMaskId) ? 3 : 0}
-              />
-            ))}
-          </Group>
+
+          {/* Unified 60fps Raster Defect Overlay (zero alpha-stacking, crisp contours) */}
+          {showOriginalImage && defectOverlayCanvas && (
+            <Image
+              image={defectOverlayCanvas}
+              x={imageSegTool.x}
+              y={imageSegTool.y}
+              width={imageSegTool.width}
+              height={imageSegTool.height}
+              listening={false}
+            />
+          )}
 
           {/* Live Defect Straight-Line Preview (Hold Shift + Drag) */}
           {!maskState.isMaskEditing && defectPreviewLine && (
@@ -702,9 +1037,9 @@ const FreeDraw: React.FC<FreeDrawProps> = ({ imageUrl }) => {
                 defectPreviewLine.x1,
                 defectPreviewLine.y1,
               ]}
-              stroke={mode === 'erase' ? '#ef4444' : (tagsSegTool[selectedTag]?.color || '#000000')}
+              stroke={mode === "erase" ? "#ef4444" : activeTagColor}
               strokeWidth={maskSize}
-              dash={mode === 'erase' ? [6, 4] : undefined}
+              dash={mode === "erase" ? [6 / zoom, 4 / zoom] : undefined}
               lineCap="round"
               opacity={0.55}
               listening={false}
@@ -723,7 +1058,7 @@ const FreeDraw: React.FC<FreeDrawProps> = ({ imageUrl }) => {
             />
           )}
 
-          {/* Live Straight-Line Preview (when holding Shift or using Line tool) */}
+          {/* Live Straight-Line Preview (when holding Shift in Mask mode) */}
           {maskState.isMaskEditing && maskState.previewLine && (
             <Line
               points={[
@@ -733,7 +1068,10 @@ const FreeDraw: React.FC<FreeDrawProps> = ({ imageUrl }) => {
                 imageSegTool.y + maskState.previewLine.y1 * imageSegTool.height,
               ]}
               stroke="#ff3d00"
-              strokeWidth={Math.max(2, (maskState.brushWidth / maskState.maskDims.width) * imageSegTool.width)}
+              strokeWidth={Math.max(
+                2,
+                (maskState.brushWidth / maskState.maskDims.width) * imageSegTool.width
+              )}
               dash={[8, 6]}
               lineCap="round"
               opacity={0.85}
@@ -744,29 +1082,87 @@ const FreeDraw: React.FC<FreeDrawProps> = ({ imageUrl }) => {
           {/* Live Rect / Ellipse Mask Preview */}
           {maskState.isMaskEditing && maskState.previewShape?.type === "rect" && (
             <Rect
-              x={imageSegTool.x + Math.min(maskState.previewShape.x0, maskState.previewShape.x1) * imageSegTool.width}
-              y={imageSegTool.y + Math.min(maskState.previewShape.y0, maskState.previewShape.y1) * imageSegTool.height}
+              x={
+                imageSegTool.x +
+                Math.min(maskState.previewShape.x0, maskState.previewShape.x1) * imageSegTool.width
+              }
+              y={
+                imageSegTool.y +
+                Math.min(maskState.previewShape.y0, maskState.previewShape.y1) * imageSegTool.height
+              }
               width={Math.abs(maskState.previewShape.x1 - maskState.previewShape.x0) * imageSegTool.width}
-              height={Math.abs(maskState.previewShape.y1 - maskState.previewShape.y0) * imageSegTool.height}
+              height={
+                Math.abs(maskState.previewShape.y1 - maskState.previewShape.y0) * imageSegTool.height
+              }
               stroke="#ff3d00"
-              strokeWidth={2}
-              dash={[6, 4]}
+              strokeWidth={2 / zoom}
+              dash={[6 / zoom, 4 / zoom]}
               fill="rgba(255, 61, 0, 0.25)"
               listening={false}
             />
           )}
           {maskState.isMaskEditing && maskState.previewShape?.type === "ellipse" && (
             <Ellipse
-              x={imageSegTool.x + ((maskState.previewShape.x0 + maskState.previewShape.x1) / 2) * imageSegTool.width}
-              y={imageSegTool.y + ((maskState.previewShape.y0 + maskState.previewShape.y1) / 2) * imageSegTool.height}
-              radiusX={(Math.abs(maskState.previewShape.x1 - maskState.previewShape.x0) / 2) * imageSegTool.width}
-              radiusY={(Math.abs(maskState.previewShape.y1 - maskState.previewShape.y0) / 2) * imageSegTool.height}
+              x={
+                imageSegTool.x +
+                ((maskState.previewShape.x0 + maskState.previewShape.x1) / 2) * imageSegTool.width
+              }
+              y={
+                imageSegTool.y +
+                ((maskState.previewShape.y0 + maskState.previewShape.y1) / 2) * imageSegTool.height
+              }
+              radiusX={
+                (Math.abs(maskState.previewShape.x1 - maskState.previewShape.x0) / 2) *
+                imageSegTool.width
+              }
+              radiusY={
+                (Math.abs(maskState.previewShape.y1 - maskState.previewShape.y0) / 2) *
+                imageSegTool.height
+              }
               stroke="#ff3d00"
-              strokeWidth={2}
-              dash={[6, 4]}
+              strokeWidth={2 / zoom}
+              dash={[6 / zoom, 4 / zoom]}
               fill="rgba(255, 61, 0, 0.25)"
               listening={false}
             />
+          )}
+
+          {/* Zero-Offset On-Canvas Brush / Eraser Cursor Ring */}
+          {showCanvasRingCursor && cursorStagePos && (
+            <Group x={cursorStagePos.x} y={cursorStagePos.y} listening={false}>
+              {/* Outer white contrast ring */}
+              <Circle
+                radius={Math.max(0.5, maskSize / 2)}
+                stroke="#ffffff"
+                strokeWidth={2.5 / zoom}
+                opacity={0.9}
+              />
+              {/* Main colored / dashed ring matching exact paint/erase radius */}
+              <Circle
+                radius={Math.max(0.5, maskSize / 2)}
+                stroke={mode === "erase" ? "#ef4444" : activeTagColor}
+                strokeWidth={1.5 / zoom}
+                dash={mode === "erase" ? [4 / zoom, 3 / zoom] : undefined}
+                fill={mode === "erase" ? "rgba(239, 68, 68, 0.12)" : undefined}
+              />
+              {/* Exact center crosshair dot */}
+              {mode === "erase" ? (
+                <>
+                  <Line
+                    points={[-4 / zoom, 0, 4 / zoom, 0]}
+                    stroke="#ef4444"
+                    strokeWidth={1.2 / zoom}
+                  />
+                  <Line
+                    points={[0, -4 / zoom, 0, 4 / zoom]}
+                    stroke="#ef4444"
+                    strokeWidth={1.2 / zoom}
+                  />
+                </>
+              ) : (
+                <Circle radius={1.5 / zoom} fill={activeTagColor} stroke="#ffffff" strokeWidth={0.5 / zoom} />
+              )}
+            </Group>
           )}
         </Layer>
       </Stage>

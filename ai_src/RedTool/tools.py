@@ -149,20 +149,37 @@ def red_mask_to_polygons(height, width, annotation_data, classes_map=None, min_a
             class_masks[cname] = np.zeros((height, width), dtype=np.uint8)
         return class_masks[cname]
 
-    def _draw_mask_stamps(mask, stamps):
+    def _resolve_stamp_class(point, default_cname):
+        tag_obj = point.get("tag")
+        if isinstance(tag_obj, dict):
+            tid = tag_obj.get("id")
+            if tid is not None and classes_map:
+                if tid in classes_map:
+                    return str(classes_map[tid])
+                if str(tid) in classes_map:
+                    return str(classes_map[str(tid)])
+            if tag_obj.get("name"):
+                return str(tag_obj["name"])
+        return default_cname
+
+    def _draw_mask_stamps(default_cname, stamps):
         for point in stamps or []:
             if not isinstance(point, dict):
                 continue
+            if point.get("mode") == "erase":
+                continue
+            stamp_cname = _resolve_stamp_class(point, default_cname)
+            target_mask = _get_mask(stamp_cname)
             w_pt = float(point.get("width", 0))
             h_pt = float(point.get("height", 0))
             x = float(point.get("x", 0))
             y = float(point.get("y", 0))
-            x1 = max(0, min(width, int(x)))
-            y1 = max(0, min(height, int(y)))
-            x2 = max(0, min(width, int(x + w_pt)))
-            y2 = max(0, min(height, int(y + h_pt)))
+            x1 = max(0, min(width, int(round(x))))
+            y1 = max(0, min(height, int(round(y))))
+            x2 = max(0, min(width, int(round(x + w_pt))))
+            y2 = max(0, min(height, int(round(y + h_pt))))
             if x2 > x1 and y2 > y1:
-                mask[y1:y2, x1:x2] = 1
+                target_mask[y1:y2, x1:x2] = 1
 
     def _draw_points(mask, points):
         if not points:
@@ -176,31 +193,32 @@ def red_mask_to_polygons(height, width, annotation_data, classes_map=None, min_a
 
     if isinstance(annotation_data, dict):
         cname = _resolve_class_name(annotation_data, classes_map)
-        mask = _get_mask(cname)
         if "mask" in annotation_data:
-            _draw_mask_stamps(mask, annotation_data.get("mask"))
+            _draw_mask_stamps(cname, annotation_data.get("mask"))
         elif "points" in annotation_data:
-            _draw_points(mask, annotation_data.get("points"))
+            _draw_points(_get_mask(cname), annotation_data.get("points"))
     elif isinstance(annotation_data, list):
         for item in annotation_data:
             if not isinstance(item, dict):
                 continue
             cname = _resolve_class_name(item, classes_map)
-            mask = _get_mask(cname)
             data_field = item.get("data", item)
             if isinstance(data_field, dict) and "mask" in data_field:
-                _draw_mask_stamps(mask, data_field.get("mask"))
+                _draw_mask_stamps(cname, data_field.get("mask"))
             elif isinstance(data_field, dict) and "points" in data_field:
-                _draw_points(mask, data_field.get("points"))
+                _draw_points(_get_mask(cname), data_field.get("points"))
             elif "x" in item and "y" in item and "width" in item and "height" in item:
-                _draw_mask_stamps(mask, [item])
+                _draw_mask_stamps(cname, [item])
 
+    close_kernel = np.ones((3, 3), dtype=np.uint8)
     for cname, mask in class_masks.items():
         binary_mask = (mask == 1).astype(np.uint8)
         if not np.any(binary_mask):
             continue
+        # Seal 1px sub-pixel rounding seams between adjacent spans so contiguous defects stay unified
+        binary_mask = cv2.morphologyEx(binary_mask, cv2.MORPH_CLOSE, close_kernel)
         contours, _ = cv2.findContours(
-            binary_mask, cv2.RETR_TREE, cv2.CHAIN_APPROX_SIMPLE
+            binary_mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE
         )
         for contour in contours:
             polygon = contour.reshape(-1, 2).tolist()
