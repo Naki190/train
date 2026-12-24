@@ -1,6 +1,6 @@
-# IMS AI TOOL
+# AI Train
 
-**IMS AI TOOL** là bộ công cụ AI thị giác máy tính công nghiệp (AOI — Automated Optical Inspection) tích hợp trọn gói quy trình từ quản lý dự án, gán nhãn dữ liệu, huấn luyện đa bài toán AI, xuất mô hình ONNX gọn nhẹ cho đến xây dựng pipeline xử lý ảnh. Ứng dụng được xây dựng trên nền tảng **FastAPI + PyTorch + ONNX Runtime** kết hợp giao diện gán nhãn **React/TypeScript**, hỗ trợ chạy dưới dạng phần mềm Desktop độc lập (`pywebview` / PyInstaller) hoặc triển khai qua Docker.
+**AI Train** là bộ công cụ AI thị giác máy tính công nghiệp (AOI — Automated Optical Inspection) tích hợp trọn gói quy trình từ quản lý dự án, gán nhãn dữ liệu, huấn luyện đa bài toán AI, xuất mô hình ONNX gọn nhẹ cho đến xây dựng pipeline xử lý ảnh. Ứng dụng được xây dựng trên nền tảng **FastAPI + PyTorch + ONNX Runtime** kết hợp giao diện gán nhãn **React/TypeScript**, hỗ trợ chạy dưới dạng phần mềm Desktop độc lập (`pywebview` / PyInstaller) hoặc triển khai qua Docker.
 
 ---
 
@@ -8,7 +8,7 @@
 
 ### 1.1. Hệ sinh thái 7 công cụ AI & Thị giác máy tính (`ai_src/`)
 
-IMS AI TOOL tổ chức các bài toán kiểm tra ngoại quan công nghiệp thành từng module chuyên biệt:
+AI Train tổ chức các bài toán kiểm tra ngoại quan công nghiệp thành từng module chuyên biệt:
 
 | Công cụ | Bài toán | Kiến trúc / Công nghệ cốt lõi | Ứng dụng thực tế |
 | :--- | :--- | :--- | :--- |
@@ -24,8 +24,10 @@ IMS AI TOOL tổ chức các bài toán kiểm tra ngoại quan công nghiệp t
 
 Giao diện gán nhãn bằng React + TypeScript được thiết kế tối ưu tốc độ thao tác cho kỹ sư QC/AOI:
 
-- **Đa dạng công cụ vẽ:** Hỗ trợ **Polygon**, **Brush** và **Erase**.
-- **Phím tắt tăng tốc thao tác:** Thay đổi kích thước cọ nhanh bằng `Alt + Cuộn chuột`; giữ `Shift` để vẽ hoặc tẩy theo đường thẳng chính xác trên các cạnh linh kiện.
+- **Bộ công cụ vẽ & tinh chỉnh chính xác:** Hỗ trợ **Polygon**, **Brush** (cọ vẽ mượt có vòng ngắm khớp tâm 1:1 theo pixel), **Magic Wand** (chọn nhanh vùng lỗi theo độ tương đồng màu/sáng giống Masking), và **Eraser** (tẩy chính xác tại điểm đặt chuột, không lệch tâm).
+- **Tự động gộp vùng lỗi liền kề (Connected-Component Merging):** Các nét vẽ đè nhau hoặc nằm liền kề cùng một loại lỗi được tự động gộp thành **1 annotation duy nhất** (hỗ trợ cả đa nhãn trên RedTool và xử lý `MORPH_CLOSE` + `RETR_EXTERNAL` khi sinh mask huấn luyện), tránh tình trạng model runtime bị vỡ thành nhiều khung detect nhỏ sát nhau.
+- **Khung lọc mẫu (`Sample Filter`) ẩn/hiện & thống kê live:** Hiển thị số lượng ảnh theo thời gian thực cho **All**, **Labeled**, **Unlabeled**, **OK (0)** và **từng loại lỗi**; click vào từng mục để lọc nhanh danh sách ảnh bên trái mà không cần cuộn tìm, hỗ trợ ẩn/hiện gọn ngang hàng thanh Save/Delete.
+- **Phím tắt tăng tốc thao tác:** Thay đổi kích thước cọ nhanh bằng `Alt + Cuộn chuột`; giữ `Shift` để vẽ hoặc tẩy theo đường thẳng chính xác trên các cạnh linh kiện; nhấn `0` để đánh dấu ảnh OK.
 - **Exclusion Mask (Mặt nạ loại trừ):** Cho phép đánh dấu vùng bỏ qua không kiểm tra; hệ thống tự động cắt nhãn theo Exclusion Mask và gộp các vùng cùng nhãn.
 - **Tự động gán nhãn (Auto-Annotate):** Hỗ trợ chạy `annotate` / `annotate_all` từ mô hình đã huấn luyện sẵn để sinh nhãn nháp hàng loạt cho tập dữ liệu mới.
 
@@ -56,7 +58,7 @@ Hệ thống tự động phát hiện thiết bị và cấu hình chế độ 
 
 ### 2.1. Bảng so sánh tổng quan
 
-| Tiêu chí | IMS AI TOOL (`Naki190/train`) | Phần mềm AOI thương mại (Cognex VPDL, Halcon, Keyence) | Hệ sinh thái mã nguồn mở / Cloud (Roboflow, CVAT + Ultralytics) |
+| Tiêu chí | AI Train (`Naki190/train`) | Phần mềm AOI thương mại (Cognex VPDL, Halcon, Keyence) | Hệ sinh thái mã nguồn mở / Cloud (Roboflow, CVAT + Ultralytics) |
 | :--- | :--- | :--- | :--- |
 | **Chi phí bản quyền** | Miễn phí, mã nguồn mở, tự chủ hoàn toàn | Rất cao (license theo dongle/máy và theo từng tool) | Miễn phí gói cơ bản; tốn phí định kỳ cho gói team/cloud/tính năng nâng cao |
 | **Tích hợp quy trình AOI** | Tích hợp tất cả trong 1 (Label → Train → Export ONNX → Workflow) | Tích hợp rất sâu, ổn định cao, tối ưu sẵn cho phần cứng công nghiệp | Rời rạc, thường phải tự ghép công cụ gán nhãn với script train |
@@ -175,7 +177,7 @@ CORS_HEADERS=*
 
 #### Bước 7: Khởi chạy ứng dụng
 
-Chạy ứng dụng dưới dạng cửa sổ Desktop (`pywebview` sẽ tự khởi động FastAPI server trên cổng `8005` và mở giao diện **IMS AI TOOL**):
+Chạy ứng dụng dưới dạng cửa sổ Desktop (`pywebview` sẽ tự khởi động FastAPI server trên cổng `8005` và mở giao diện **AI Train**):
 
 ```bash
 python main.py
@@ -222,7 +224,7 @@ docker build -f docker/Dockerfile.deploy -t ims_ai_tool:deploy .
 
 #### Bước 3: Chạy Container
 
-Mount thư mục lưu dữ liệu `./data` vào `/data` và mở cổng `8005` (IMS AI TOOL) cùng `8080`:
+Mount thư mục lưu dữ liệu `./data` vào `/data` và mở cổng `8005` (AI Train) cùng `8080`:
 
 ```bash
 docker run --gpus all -d -v ./data:/data -p 8080:8080 -p 8005:8005 ims_ai_tool:deploy

@@ -7,6 +7,7 @@ import {
     reverseScaledToOriginalWidthHeight,
 } from "./function-rect";
 import { reverseGetOriginalCoordinatesForMask } from "./function-seg";
+import { useAnnotationStore } from "../store/annotation-store";
 
 export const setAnnotationTags = (
     annotations: any,
@@ -489,8 +490,13 @@ export const updateAnnotation = (
     datasetID: string,
     dataItem: any,
     annotation_data: any,
-    setAnnotionDetail: any
+    setAnnotionDetail: any,
+    isAnnotated?: boolean
 ) => {
+    const nextAnnotated =
+        typeof isAnnotated === "boolean"
+            ? isAnnotated
+            : Boolean(dataItem?.is_annotated || (Array.isArray(annotation_data) && annotation_data.length > 0));
     const new_annotation = {
         dataset_id: datasetID,
         annotation_id: dataItem.annotation_id,
@@ -498,8 +504,28 @@ export const updateAnnotation = (
     };
     setAnnotionDetail({
         ...dataItem,
+        is_annotated: nextAnnotated,
         annotations: annotation_data,
     });
+    const store = useAnnotationStore.getState();
+    if (Array.isArray(store.data) && store.data.length > 0) {
+        const targetId = String(dataItem.annotation_id);
+        let changed = false;
+        const nextData = store.data.map((entry: any) => {
+            if (String(entry.annotation_id) === targetId) {
+                changed = true;
+                return {
+                    ...entry,
+                    is_annotated: nextAnnotated,
+                    annotations: annotation_data,
+                };
+            }
+            return entry;
+        });
+        if (changed) {
+            store.setData(nextData);
+        }
+    }
     updateDatasetAnnotation(new_annotation);
 };
 export const saveAnnotation = (
@@ -522,19 +548,21 @@ export const saveAnnotation = (
                     data: { id: item.id, points: item.points },
                 };
             });
-            item_annotated.is_annotated = true;
+            if (item_annotated) item_annotated.is_annotated = true;
             annotation_data = data_convert;
         } else if (keyAnnotation) {
             annotation_data = [{}];
-            item_annotated.is_annotated = true;
+            if (item_annotated) item_annotated.is_annotated = true;
         } else {
             annotation_data = [];
         }
+        const nextAnnotated = Boolean((dataAnnotation?.[0] && dataAnnotation?.[0].length > 0) || keyAnnotation);
         updateAnnotation(
             datasetID,
             dataItem,
             annotation_data,
-            setAnnotionDetail
+            setAnnotionDetail,
+            nextAnnotated
         );
     } else if (datasetType === "blue") {
         dataItem.annotations = dataAnnotation?.[0];
@@ -553,18 +581,20 @@ export const saveAnnotation = (
                 };
             });
             annotation_data = values_new;
-            item_annotated.is_annotated = true;
+            if (item_annotated) item_annotated.is_annotated = true;
         } else if (keyAnnotation) {
             annotation_data = [{}];
-            item_annotated.is_annotated = true;
+            if (item_annotated) item_annotated.is_annotated = true;
         } else {
             annotation_data = [];
         }
+        const nextAnnotated = Boolean((dataAnnotation?.[0] && dataAnnotation?.[0].length > 0) || keyAnnotation);
         updateAnnotation(
             datasetID,
             dataItem,
             annotation_data,
-            setAnnotionDetail
+            setAnnotionDetail,
+            nextAnnotated
         );
     } else if (datasetType === "red") {
         dataItem.annotations = dataAnnotation?.[0];
@@ -578,18 +608,20 @@ export const saveAnnotation = (
                 },
             }
             annotation_data = [values_new];
-            item_annotated.is_annotated = true;
+            if (item_annotated) item_annotated.is_annotated = true;
         } else if (keyAnnotation) {
             annotation_data = [];
-            item_annotated.is_annotated = true;
+            if (item_annotated) item_annotated.is_annotated = true;
         } else {
             annotation_data = [];
         }
+        const nextAnnotated = Boolean((dataAnnotation?.[0] && dataAnnotation?.[0].length > 0) || keyAnnotation);
         updateAnnotation(
             datasetID,
             dataItem,
             annotation_data,
-            setAnnotionDetail
+            setAnnotionDetail,
+            nextAnnotated
         );
     } else {
         dataItem.annotations = dataAnnotation?.[0];
@@ -599,16 +631,18 @@ export const saveAnnotation = (
                 return item.tag.id;
             });
             annotation_data = [{ label_id: values_new[0], data: {} }];
-            item_annotated.is_annotated = true;
+            if (item_annotated) item_annotated.is_annotated = true;
         } else {
-            item_annotated.is_annotated = false;
+            if (item_annotated) item_annotated.is_annotated = false;
             annotation_data = [];
         }
+        const nextAnnotated = Boolean(dataAnnotation?.[0] && dataAnnotation?.[0].length > 0);
         updateAnnotation(
             datasetID,
             dataItem,
             annotation_data,
-            setAnnotionDetail
+            setAnnotionDetail,
+            nextAnnotated
         );
     }
     if (!keyAnnotation) {

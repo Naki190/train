@@ -1,7 +1,7 @@
-import { Search, Tag } from "lucide-react";
+import { Search, Tag, X } from "lucide-react";
 import { ScrollArea } from "@radix-ui/react-scroll-area";
 import { useNavigate, useParams } from "react-router-dom";
-import { useEffect, useRef, useState, useCallback } from "react";
+import { useEffect, useRef, useState, useCallback, useMemo } from "react";
 import { useAnnotationStore } from "../../store/annotation-store";
 import { useRedToolStore } from "../../store/redtool-store";
 import { loadImage } from "../../utils/load-image";
@@ -11,6 +11,7 @@ import { Input } from "../../ui/input";
 import { useKeyStore } from "../../store/key-store";
 import { useMainStore } from "../../store/main-store";
 import { loadPageForId, loadMoreDatatop, loadMoreDatabottom, scrollToElement } from "../../utils/function-annotion-left";
+import { getImageLabelIds, matchesImageFilter } from "../../utils/function-annotion-right";
 import { Checkbox } from "../../ui/checkbox";
 import "../../style/layout-left.css";
 import { useSegStore } from "../../store/seg-store";
@@ -25,7 +26,15 @@ export function LabelAnnotationLayoutLeft({
     const [ids, setIds] = useState(idDetail);
     const navigate = useNavigate();
     const { setSelectedIds } = useBlueToolStore();
-    const { data, keepAnnotation, setLoadingState, setData, setImageSize } = useAnnotationStore();
+    const {
+        data,
+        keepAnnotation,
+        setLoadingState,
+        setData,
+        setImageSize,
+        imageFilter,
+        setImageFilter,
+    } = useAnnotationStore();
     const { originalRedTools, tags } = useRedToolStore();
     const { handleKeyDownBool, setHandleKeyDownBool, nextAnnotationId, setNextAnnotationId, typeDataset } = useMainStore();
     const { originalBlueTools, tagsBlueTools } = useBlueToolStore();
@@ -38,15 +47,64 @@ export function LabelAnnotationLayoutLeft({
     const [isLoading, setIsLoading] = useState(false);
     const [currentPage, setCurrentPage] = useState(1);
     const { key, setKey } = useKeyStore();
-    const [dataSearch, setDataSearch] = useState<any[]>([]);
-    const [isSearching, setIsSearching] = useState(false);
+    const [searchQuery, setSearchQuery] = useState("");
     const { dataPage, setDataPage } = useMainStore();
     const itemsPerPage = 1000;
     const preloadThreshold = 0.8; // 80% of scroll height triggers next load
     const { datasetId } = useParams();
     const [checkPositionScroll, setCheckPositionScroll] = useState(false);
     const [checkAnnotated, setCheckAnnotated] = useState(false);
-    const [annotatedData, setAnnotatedData] = useState<any[]>([]);
+
+    const isFilteredOrSearching =
+        searchQuery.trim() !== "" || checkAnnotated || imageFilter.type !== "all";
+
+    const filteredData = useMemo(() => {
+        if (!Array.isArray(data) || data.length === 0) return [];
+        let result = data;
+
+        // 1. Apply right-panel image filter (Đã label / Chưa label / OK (0) / từng loại lỗi)
+        if (imageFilter.type !== "all") {
+            result = result.filter((item: any) => matchesImageFilter(item, imageFilter));
+        }
+
+        // 2. Apply existing left-panel unlabeled checkbox if checked
+        if (checkAnnotated) {
+            result = result.filter((item: any) => !item.is_annotated);
+        }
+
+        // 3. Apply text search (by image name or label name)
+        const query = searchQuery.toLowerCase().trim();
+        if (query !== "") {
+            const activeTags =
+                typeDataset === "seg"
+                    ? tags
+                    : typeDataset === "blue"
+                        ? tagsBlueTools
+                        : typeDataset === "red"
+                            ? tagsSegTool
+                            : tagGreenTools;
+
+            const matchingTagIds = new Set(
+                activeTags
+                    .filter((t: any) => t && t.name && t.name.toLowerCase().includes(query))
+                    .map((t: any) => String(t.id))
+            );
+
+            result = result.filter((item: any) => {
+                const matchesName = String(item.annotation_id || "").toLowerCase().includes(query);
+                if (matchesName) return true;
+                if (matchingTagIds.size === 0) return false;
+                const itemLabelIds = getImageLabelIds(item);
+                for (const lid of itemLabelIds) {
+                    if (matchingTagIds.has(lid)) return true;
+                }
+                return false;
+            });
+        }
+
+        return result;
+    }, [data, imageFilter, checkAnnotated, searchQuery, typeDataset, tags, tagsBlueTools, tagsSegTool, tagGreenTools]);
+
     // Advanced scroll event handler
     const handleScroll = () => {
         if (!scrollRef.current) return;
@@ -54,7 +112,7 @@ export function LabelAnnotationLayoutLeft({
         const scrollPosition = scrollTop + clientHeight;
         const scrollPercentage = scrollPosition / scrollHeight;
         setCheckPositionScroll(true);
-        if (!isSearching) {
+        if (!isFilteredOrSearching) {
             if (scrollTop <= 100 && currentPage > 1) {
                 setCheckPositionScroll(false);
                 loadMoreDatatop(
@@ -95,22 +153,27 @@ export function LabelAnnotationLayoutLeft({
     }, []);
     //load data
     useEffect(() => {
-
         if (data.length > 0) {
             loadPageForId(String(ids), data, itemsPerPage, datasetId as string, setVisibleData, setPage, setCurrentPage, setData);
         }
     }, [data]);
+
+    // Sync active list (filtered/searched vs paginated visibleData)
     useEffect(() => {
-        if (isSearching) {
-            setDataPage(dataSearch);
-        }
-        else if (checkAnnotated) {
-            setDataPage(annotatedData);
-        }
-        else {
+        if (isFilteredOrSearching) {
+            setDataPage(filteredData);
+        } else {
             setDataPage(visibleData);
         }
-    }, [dataSearch, visibleData, checkAnnotated, isSearching]);
+    }, [filteredData, visibleData, isFilteredOrSearching, setDataPage]);
+
+    // Scroll to top when user switches filter so matching images appear immediately
+    useEffect(() => {
+        if (scrollRef.current && imageFilter.type !== "all") {
+            scrollRef.current.scrollTop = 0;
+        }
+    }, [imageFilter]);
+
     useEffect(() => {
         if (ids) {
             scrollToElement(ids, 20);
@@ -125,7 +188,7 @@ export function LabelAnnotationLayoutLeft({
             scrollContainer.removeEventListener('scroll', handleScroll);
         };
 
-    }, [handleScroll, isLoading, checkPositionScroll, dataPage, isSearching]);
+    }, [handleScroll, isLoading, checkPositionScroll, dataPage, isFilteredOrSearching]);
     const fetchDataAll = async (annotationId: string) => {
         try {
             const resultdata = data.find((item: any) => String(item.annotation_id) === String(annotationId));
@@ -144,7 +207,6 @@ export function LabelAnnotationLayoutLeft({
             setLoadingState(false);
         }
     };
-    // const debouncedFetchData = useCallback(debounce(fetchDataAll, 100), []);
 
     const handleClick = useCallback((annotationId: string, checkClick: boolean = false) => {
         setSelectedIds([]);
@@ -162,16 +224,6 @@ export function LabelAnnotationLayoutLeft({
             }
         }
     }, [key, checkNewLabel, keepAnnotation, navigate, setLoadingState, greentools, originalBlueTools, masks, originalRedTools]);
-    const scrollToTop = () => {
-        if (scrollRef.current) {
-            scrollRef.current.scrollTop = 0;
-        }
-    };
-    const scrollToBottom = () => {
-        if (scrollRef.current) {
-            scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
-        }
-    };
     useEffect(() => {
         if (handleKeyDownBool.length > 0) {
             if (handleKeyDownBool[handleKeyDownBool.length - 1] === "down" && checkNewLabel && dataPage.length > 0) {
@@ -198,47 +250,12 @@ export function LabelAnnotationLayoutLeft({
         }
     }, [handleKeyDownBool, checkNewLabel, dataPage]);
     const handleSearch = (e: React.ChangeEvent<HTMLInputElement>) => {
-        const query = e.target.value.toLowerCase().trim();
-        
-        if (query === "") {
-            setIsSearching(false);
-            setDataSearch([]);
-            if (!checkAnnotated) {
-                loadPageForId(String(ids), data, itemsPerPage, datasetId as string, setVisibleData, setPage, setCurrentPage, setData);
-            }
-            return;
+        const value = e.target.value;
+        setSearchQuery(value);
+        if (value.trim() === "" && !checkAnnotated && imageFilter.type === "all") {
+            loadPageForId(String(ids), data, itemsPerPage, datasetId as string, setVisibleData, setPage, setCurrentPage, setData);
         }
-
-        setIsSearching(true);
-        const activeTags =
-            typeDataset === "seg"
-                ? tags
-                : typeDataset === "blue"
-                    ? tagsBlueTools
-                    : typeDataset === "red"
-                        ? tagsSegTool
-                        : tagGreenTools;
-
-        const matchingTagIds = activeTags
-            .filter((t: any) => t && t.name && t.name.toLowerCase().includes(query))
-            .map((t: any) => String(t.id));
-
-        const hasMatchingLabel = (item: any) => {
-            if (!item.annotations) return false;
-            const annotationsList = Object.values(item.annotations);
-            return annotationsList.some((ann: any) => ann && matchingTagIds.includes(String(ann.label_id)));
-        };
-
-        const targetData = !checkAnnotated ? data : annotatedData;
-
-        const result = targetData.filter((item: any) => {
-            const matchesName = item.annotation_id.toLowerCase().includes(query);
-            const matchesLabel = hasMatchingLabel(item);
-            return matchesName || matchesLabel;
-        });
-
-        setDataSearch(result as any[]);
-    }
+    };
     const handleMouseEnter = () => {
         setKey(false);
     };
@@ -247,10 +264,23 @@ export function LabelAnnotationLayoutLeft({
     };
 
     const handleCheckAnnotated = () => {
-        setCheckAnnotated(!checkAnnotated);
-        const result = data.filter((item: any) => !item.is_annotated);
-        setAnnotatedData(result as any[]);
-    }
+        setCheckAnnotated((prev) => !prev);
+    };
+
+    const activeFilterLabel = useMemo(() => {
+        switch (imageFilter.type) {
+            case "labeled":
+                return "Labeled";
+            case "unlabeled":
+                return "Unlabeled";
+            case "ok":
+                return "OK (0)";
+            case "label":
+                return imageFilter.labelName;
+            default:
+                return null;
+        }
+    }, [imageFilter]);
 
     useEffect(() => {
         const handleKeyDown = (e: KeyboardEvent) => {
@@ -276,7 +306,7 @@ export function LabelAnnotationLayoutLeft({
 
     return (
         <div
-            className="flex flex-col h-screen  outline-none w-[calc(100%-7*10.67%)]"
+            className="flex flex-col h-full shrink-0 outline-none w-[22%] min-w-[200px] max-w-[280px]"
             tabIndex={0}
         >
             {/* Scrollable Area */}
@@ -284,24 +314,38 @@ export function LabelAnnotationLayoutLeft({
                 ref={scrollRef}
                 className="h-full border-r-2 overflow-y-auto scrollbar-track-transparent scrollbar-thumb-blue-500 scrollable"
             >
-                <div className="flex flex-col gap-4 p-2 border-b border-gray-300 sticky top-0 bg-white dark:bg-slate-800">
+                <div className="flex flex-col gap-2 p-2 border-b border-gray-300 sticky top-0 z-10 bg-white dark:bg-slate-800">
                     <div className="flex flex-row gap-2 justify-center items-center ">
-
                         <Search className="w-6 h-6 cursor-pointer" />
                         <Input
                             placeholder="Search"
+                            value={searchQuery}
                             className="w-full hover:cursor-pointer "
                             onChange={handleSearch}
                             onMouseEnter={handleMouseEnter}
                             onMouseLeave={handleMouseLeave}
                         />
                         <div className="flex flex-row gap-2 justify-center items-center border-2 border-gray-300 rounded-md p-2 cursor-pointer">
-                            <Checkbox onClick={handleCheckAnnotated} />
+                            <Checkbox checked={checkAnnotated} onClick={handleCheckAnnotated} />
                             <Tag className="w-4 h-4 cursor-pointer" />
-
                         </div>
                     </div>
 
+                    {activeFilterLabel && (
+                        <div className="flex items-center justify-between gap-2 px-2 py-1 rounded-md bg-blue-50 border border-blue-200 text-xs text-blue-700 dark:bg-blue-900/40 dark:border-blue-700 dark:text-blue-200">
+                            <span className="truncate font-medium">
+                                Filter: {activeFilterLabel} ({dataPage.length})
+                            </span>
+                            <button
+                                type="button"
+                                onClick={() => setImageFilter({ type: "all" })}
+                                className="p-0.5 rounded hover:bg-blue-200/70 dark:hover:bg-blue-800 shrink-0"
+                                title="Clear filter"
+                            >
+                                <X className="w-3.5 h-3.5" />
+                            </button>
+                        </div>
+                    )}
                 </div>
                 <div className="p-2 flex flex-col gap-4">
                     {dataPage?.map((item: any) => (
@@ -314,11 +358,7 @@ export function LabelAnnotationLayoutLeft({
                                 } ${item.is_annotated ? "bg-green-200 border dark:bg-green-400" : ""}`}
                             onClick={() => handleClick(item.annotation_id)}
                         >
-                            {/* <div className="flex justify-center items-center">
-                                <Checkbox disabled checked={is_annotated(item.id)} />
-                            </div> */}
                             <div className="basis-3/5 flex justify-center items-center overflow-hidden">
-                                {/* <Checkbox disabled checked={is_annotated(item.annotation_id)} /> */}
                                 <h1 className="text-sm text-center text-ellipsis overflow-hidden">{item.annotation_id}</h1>
                             </div>
                             <div className="basis-2/5 h-20 w-42 flex justify-end">
@@ -346,26 +386,10 @@ export function LabelAnnotationLayoutLeft({
                         className={`flex justify-center items-center p-4 sticky ${checkPositionScroll ? "bottom-0" : "top-0 z-1000"
                             } bg-white dark:bg-slate-800`}
                     >
-                        {/* <Spinner /> */}
-                        {/* <Atom className="w-4 h-4 animate-spin" /> */}
                     </div>
                 )}
             </ScrollArea >
-            {/* Scroll Control Buttons */}
-            < div className={`justify-between p-2 bg-gray-200 ${dataPage.length > 0 ? "flex" : "hidden"}`} >
-                <button
-                    onClick={scrollToTop}
-                    className="px-4 py-2 bg-blue-500 text-white rounded hover:bg-blue-600"
-                >
-                    Scroll to Top
-                </button>
-                <button
-                    onClick={scrollToBottom}
-                    className="px-4 py-2 bg-blue-500 text-white rounded hover:bg-blue-600 hidden"
-                >
-                    Scroll to Bottom
-                </button>
-            </div >
+
         </div >
     );
 }

@@ -395,21 +395,19 @@ export default function LabelAnnotation() {
     }
 
     return (
-        <div className="fixed h-screen w-full outline-none" tabIndex={0}>
-            <div className="flex">
-                <LabelAnnotationLayoutLeft
-                    idDetail={annotationId}
+        <div className="fixed top-[53px] left-0 right-0 bottom-0 flex w-full overflow-hidden outline-none border-t border-r border-b border-gray-300 dark:border-gray-700 bg-white dark:bg-slate-900" tabIndex={0}>
+            <LabelAnnotationLayoutLeft
+                idDetail={annotationId}
+                handleSave={() => handleSave(100)}
+            />
+            <div className="flex-1 min-w-0 h-full flex flex-col items-center relative overflow-hidden">
+                <AnnotationLayoutMain
                     handleSave={() => handleSave(100)}
                 />
-                <div className="grow w-[calc(100%-2*10.67%)] p-2 flex flex-col items-center relative">
-                    <AnnotationLayoutMain
-                        handleSave={() => handleSave(100)}
-                    />
-                </div>
-                <AnnotationLayoutRight
-                    handleClear={() => handleClear()}
-                />
             </div>
+            <AnnotationLayoutRight
+                handleClear={() => handleClear()}
+            />
         </div>
     );
 }

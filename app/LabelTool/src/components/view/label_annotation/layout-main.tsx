@@ -152,9 +152,9 @@ export default function AnnotationLayoutMain({ handleSave }: AnnotationLayoutMai
     }
     //get polygon from inside RedToolWithEditablePoints
     return (
-        <div className="grow w-[calc(100%)] p-2 flex flex-col items-center relative outline-none">
+        <div className="w-full h-full flex flex-col items-center relative outline-none overflow-hidden">
             {/* Scrollable Content Container */}
-            <div className="flex justify-center items-center dark:scrollbar-thin dark:scrollbar-track-transparent dark:scrollbar-thumb-gray-900" style={{ width: "100%", height: "85%" }}>
+            <div className="flex-1 min-h-0 w-full p-2 flex justify-center items-center overflow-hidden dark:scrollbar-thin dark:scrollbar-track-transparent dark:scrollbar-thumb-gray-900">
                 {annotionDetail.url_image && (
                     <div ref={containerRef} className="w-full h-full">
                         {typeDataset === "seg" ? (
@@ -171,7 +171,7 @@ export default function AnnotationLayoutMain({ handleSave }: AnnotationLayoutMai
             </div>
             {/* Footer */}
 
-            <div className="py-2 px-4 bg-gray-100 dark:bg-slate-900 border-t flex items-center justify-between fixed bottom-0 w-[calc(100%-2*18.5%)]">
+            <div className="shrink-0 w-full h-[49px] py-2 px-4 bg-gray-100 dark:bg-slate-900 border-t flex items-center justify-between relative">
                 <div className="flex items-left justify-left">
                     <button
                         onClick={handleModelAI}
@@ -187,7 +187,7 @@ export default function AnnotationLayoutMain({ handleSave }: AnnotationLayoutMai
                     {showList && (
                         <div
                             ref={dropdownRef}
-                            className="fixed overflow-y-scroll  left-[21.7%] top-[82.3%] mt-2 max-h-[10%] min-h-[11%] w-36 bg-white border border-gray-200 rounded-lg shadow-lg z-10"
+                            className="absolute overflow-y-auto left-4 bottom-14 max-h-40 w-40 bg-white border border-gray-200 rounded-lg shadow-lg z-20"
                         >
                             <ul className="w-full" >
                                 {dataList.map((item) => (

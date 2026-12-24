@@ -5,6 +5,13 @@ interface Tag {
     color: string;
 }
 
+export type ImageFilterMode =
+    | { type: "all" }
+    | { type: "labeled" }
+    | { type: "unlabeled" }
+    | { type: "ok" }
+    | { type: "label"; labelId: number; labelName: string };
+
 interface DataStoreState {
     annotation_id: string;
     url_image: string;
@@ -31,7 +38,9 @@ interface AnnotationStoreState {
     clearAnnotation: boolean;
     clearAnnotationItem: boolean;
     imageSize: { width: number; height: number };
+    imageFilter: ImageFilterMode;
     setImageSize: (imageSize: { width: number; height: number }) => void;
+    setImageFilter: (imageFilter: ImageFilterMode) => void;
     setData: (data: DataStoreState[]) => void;
     setDataNotAnnotated: (dataNotAnnotated: DataStoreState[]) => void;
     setClassNameList: (classNameList: { label_name: string; id: number, tool_name: string }[]) => void;
@@ -65,6 +74,7 @@ export const useAnnotationStore = create<AnnotationStoreState>()((set) => ({
     clearAnnotationItem: false,
     autoCreateAnnotation: false,
     imageSize: { width: 0, height: 0 },
+    imageFilter: { type: "all" },
     spaceKey: false,
     setData: (data) => set({ data }),
     setDataNotAnnotated: (dataNotAnnotated) => set({ dataNotAnnotated }),
@@ -84,6 +94,7 @@ export const useAnnotationStore = create<AnnotationStoreState>()((set) => ({
     setAutoCreateAnnotation: (autoCreateAnnotation) =>
         set({ autoCreateAnnotation }),
     setImageSize: (imageSize) => set({ imageSize }),
+    setImageFilter: (imageFilter) => set({ imageFilter }),
     setSpaceKey: (spaceKey) => set({ spaceKey }),
 }));
 

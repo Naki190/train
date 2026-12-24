@@ -73,7 +73,7 @@ def main():
 
     response = requests.get(f"http://localhost:{settings.PORT}/ping", timeout=2)
     if response.status_code == 200:
-        webview.create_window("IMS AI TOOL", f"http://localhost:{settings.PORT}", maximized=True)
+        webview.create_window("AI Train", f"http://localhost:{settings.PORT}", maximized=True)
         webview.settings = {
             "ALLOW_DOWNLOADS": True,
             "ALLOW_FILE_URLS": True,

@@ -1,14 +1,26 @@
 import { Tag } from "../../store/redtool-store";
-import { ScrollArea } from "../../ui/scroll-area";
 import { useRedToolStore } from "../../store/redtool-store";
-import { ChevronDown, ChevronUp, Eraser, Trash2 } from "lucide-react";
-import { useEffect, useState } from "react";
+import {
+  CheckCircle2,
+  ChevronDown,
+  ChevronUp,
+  CircleDashed,
+  Eraser,
+  Filter,
+  Layers,
+  ShieldCheck,
+  Trash2,
+} from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
 import { useBlueToolStore } from "../../store/bluetool-store";
 import { useGreenToolStore } from "../../store/greentool-store";
 import { useMainStore } from "../../store/main-store";
 import { useParams } from "react-router-dom";
-import { useAnnotationStore } from "../../store/annotation-store";
-import { convertAnnotationToTool } from "../../utils/function-annotion-right";
+import { ImageFilterMode, useAnnotationStore } from "../../store/annotation-store";
+import {
+  computeDatasetLabelStats,
+  convertAnnotationToTool,
+} from "../../utils/function-annotion-right";
 import { useSegStore } from "../../store/seg-store";
 
 interface AnnotationLayoutRightProps {
@@ -126,6 +138,7 @@ export default function AnnotationLayoutRight({
     setGreenTools
   } = useGreenToolStore();
   const [labelStatus, setLabelStatus] = useState<{ [key: number]: string }>({});
+  const [isFilterOpen, setIsFilterOpen] = useState<boolean>(true);
   const { labelObject, setLabelObject } = useMainStore();
 
   const { annotationId } = useParams();
@@ -134,7 +147,9 @@ export default function AnnotationLayoutRight({
     annotionDetail,
     clearAnnotation,
     clearAnnotationItem,
-    setClearAnnotationItem
+    setClearAnnotationItem,
+    imageFilter,
+    setImageFilter,
   } = useAnnotationStore();
   const tag =
     typeDataset === "seg"
@@ -144,6 +159,8 @@ export default function AnnotationLayoutRight({
         : typeDataset === "red"
           ? tagsSegTool
           : tagGreenTools;
+
+  const stats = useMemo(() => computeDatasetLabelStats(data), [data]);
 
   const handleTagClick = (index: number) => {
     if (typeDataset === "seg") {
@@ -189,14 +206,6 @@ export default function AnnotationLayoutRight({
       });
       setLabelObject(labelObjects);
     }
-    // else if (keepAnnotation && annotionDetail.annotations.length === 0) {
-    //   const labelObjects = convertAnnotationToTool(
-    //     dataKeepAnnotation,
-    //     tag,
-    //     setLabelStatus
-    //   );
-    //   setLabelObject(labelObjects);
-    // }
     else if (clearAnnotation) {
       setLabelObject([]);
     } else {
@@ -290,86 +299,123 @@ export default function AnnotationLayoutRight({
   };
 
   const getLabeledImagesCount = (tagId: number) => {
-    if (!data || !Array.isArray(data)) return 0;
-    return data.filter((item: any) => {
-      if (!item.is_annotated || !item.annotations) return false;
-      const annotationsList = Object.values(item.annotations);
-      return annotationsList.some((ann: any) => ann && String(ann.label_id) === String(tagId));
-    }).length;
+    return stats.byLabelId[String(tagId)] || 0;
   };
 
+  const isFilterActive = (target: ImageFilterMode): boolean => {
+    if (imageFilter.type !== target.type) return false;
+    if (target.type === "label" && imageFilter.type === "label") {
+      return String(imageFilter.labelId) === String(target.labelId);
+    }
+    return true;
+  };
+
+  const handleToggleFilter = (target: ImageFilterMode) => {
+    if (target.type !== "all" && isFilterActive(target)) {
+      setImageFilter({ type: "all" });
+    } else {
+      setImageFilter(target);
+    }
+  };
+
+  const filterRowClass = (active: boolean) =>
+    `flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-md text-xs cursor-pointer transition-colors ${
+      active
+        ? "bg-blue-100 text-blue-700 font-semibold border border-blue-300 dark:bg-blue-900/50 dark:text-blue-200 dark:border-blue-700"
+        : "hover:bg-gray-100 dark:hover:bg-slate-800 text-gray-700 dark:text-gray-200 border border-transparent"
+    }`;
+
   return (
-    <ScrollArea className="flex-none w-1/6 h-screen border-l-2">
-      <div className="p-2 border-b sticky top-0 z-10 ">
-        <h2 className="text-lg font-semibold font-size-11 text-green-500">
-          Labels
-        </h2>
-      </div>
-      <div className="flex flex-col gap-2 p-2 mr-2">
-        {tag?.map((tag: Tag, index: number) => (
-          <div key={index} className="hover:bg-gray-100 hover:text-black">
+    <div className="shrink-0 w-[235px] xl:w-[255px] h-full border-l-2 border-r-2 border-gray-200 dark:border-gray-700 flex flex-col overflow-hidden bg-white dark:bg-slate-900">
+      {/* Section 1: Labels */}
+      <div className="shrink-0 flex flex-col border-b">
+        <div className="px-3 py-2 border-b bg-white dark:bg-slate-900">
+          <h2 className="text-lg font-semibold font-size-11 text-green-500">
+            Labels
+          </h2>
+        </div>
+        <div className="flex flex-col gap-1.5 px-2 py-2 max-h-[26vh] overflow-y-auto">
+          {tag?.map((tagItem: Tag, index: number) => (
             <div
-              key={index}
-              className="flex flex-row justify-between items-center ml-3 pr-3 mb-2"
-              style={{
-                cursor: tag ? "pointer" : "default"
-              }}
-              onClick={() => handleTagClick(index)}
+              key={tagItem?.id ?? index}
+              className="hover:bg-gray-100 hover:text-black dark:hover:bg-slate-800 dark:hover:text-white rounded-md py-1"
             >
-              <div className="flex items-center">
-                <div
-                  className="w-6 h-6 rounded-full flex justify-center items-center mr-2"
-                  style={{ backgroundColor: tag?.color }}
-                ></div>
-                <div className="flex items-baseline gap-1">
-                  <span>{tag?.name}</span>
-                  <span className="text-xs text-gray-400">({getLabeledImagesCount(tag.id)})</span>
+              <div
+                className="flex flex-row justify-between items-center px-2"
+                style={{
+                  cursor: tagItem ? "pointer" : "default"
+                }}
+                onClick={() => handleTagClick(index)}
+              >
+                <div className="flex items-center min-w-0">
+                  <div
+                    className="w-5 h-5 shrink-0 rounded-full flex justify-center items-center mr-2"
+                    style={{ backgroundColor: tagItem?.color }}
+                  ></div>
+                  <div className="flex items-baseline gap-1 min-w-0">
+                    <span className="truncate text-sm">{tagItem?.name}</span>
+                    <span className="text-xs text-gray-400 shrink-0">
+                      ({getLabeledImagesCount(tagItem.id)})
+                    </span>
+                  </div>
                 </div>
+                <div className="text-xs text-gray-500 shrink-0 ml-1">{index + 1}</div>
               </div>
-              <div className="text-sm text-gray-500">{index + 1}</div>
             </div>
+          ))}
+        </div>
+      </div>
+
+      {/* Section 2: Annotations (flex-1 with clean internal scroll so many annotations never break layout) */}
+      <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
+        <div className="shrink-0 flex flex-row justify-between items-center px-3 py-2 border-b bg-white dark:bg-slate-900">
+          <div className="flex items-baseline gap-1.5 min-w-0">
+            <h2 className="text-lg font-semibold font-size-11 text-blue-500 truncate">
+              Annotations
+            </h2>
+            <span className="text-xs text-gray-400 shrink-0">
+              ({labelObject?.length || 0})
+            </span>
           </div>
-        ))}
-      </div>
+          <Eraser
+            onClick={handleClear}
+            className="w-5 h-5 shrink-0 cursor-pointer transition-all duration-300 text-yellow-500 hover:text-yellow-700"
+          />
+        </div>
 
-      <div className="flex flex-row justify-between items-center p-2 border-b sticky top-0 z-10">
-        <h2 className="text-lg font-semibold font-size-11 text-blue-500">
-          Annotations
-        </h2>
-        <Eraser
-          onClick={handleClear}
-          className="mr-4 w-5 h-5 cursor-pointer transition-all duration-300 text-yellow-500 hover:text-yellow-700"
-        />
-      </div>
-
-      <div className="flex flex-col gap-2 overflow-y-auto h-[calc(100%-100px)] cursor-pointer">
-        {
-          labelObject?.map((label: any, index: number) => (
+        <div className="flex-1 min-h-0 overflow-y-auto p-1.5 flex flex-col gap-1 cursor-pointer">
+          {labelObject?.length === 0 && (
+            <div className="text-xs text-gray-400 text-center py-4 select-none">
+              No annotations
+            </div>
+          )}
+          {labelObject?.map((label: any, index: number) => (
             <div
-              key={index}
-              className={`hover:bg-gray-100 hover:text-black ${
+              key={label?.id ? `${label.id}-${index}` : index}
+              className={`rounded-md hover:bg-gray-100 hover:text-black dark:hover:bg-slate-800 dark:hover:text-white ${
                 typeDataset === "red" && label?.id === selectedMaskId
-                  ? "bg-blue-100 border-l-4 border-blue-500"
+                  ? "bg-blue-100 border-l-4 border-blue-500 dark:bg-blue-900/40"
                   : ""
               }`}
               onClick={() => handleSelectLabel(label)}
             >
-              <div className="flex flex-row justify-center items-center ml-3">
-                <div
-                  className={`${typeDataset === "green" ? "w-6 h-6" : "w-8 h-6"
-                    } rounded-full flex justify-center items-center mr-2`}
-                  style={{ backgroundColor: label?.tag?.color }}
-                ></div>
-                <div className="basis-5/6 p-2">
-                  {label?.tag?.name}
-                  {typeDataset === "red" ? (
-                    <span className="ml-1.5 text-xs text-gray-400">#{index + 1}</span>
-                  ) : null}
+              <div className="flex flex-row items-center justify-between gap-2 px-2 py-1.5 min-w-0">
+                <div className="flex items-center min-w-0 flex-1">
+                  <div
+                    className="w-4 h-4 shrink-0 rounded-full mr-2"
+                    style={{ backgroundColor: label?.tag?.color }}
+                  ></div>
+                  <div className="text-sm truncate">
+                    {label?.tag?.name}
+                    {typeDataset === "red" ? (
+                      <span className="ml-1 text-xs text-gray-400">#{index + 1}</span>
+                    ) : null}
+                  </div>
                 </div>
                 {typeDataset === "seg" || typeDataset === "blue" || typeDataset === "red" ? (
-                  <div className="basis-1/6 p-2 flex flex-row justify-center items-center">
+                  <div className="shrink-0 flex flex-row items-center gap-1">
                     {typeDataset !== "red" ? (
-                      <div className="basis-1/6 p-2 ">
+                      <div className="p-1">
                         <ChevronDown
                           className="w-4 h-4 cursor-pointer transition-all duration-300"
                           style={{
@@ -394,25 +440,19 @@ export default function AnnotationLayoutRight({
                         />
                       </div>
                     ) : null}
-                    <div className=" basis-1/3 p-2 flex-row justify-center items-center mr-2 hover:bg-gray-200 rounded-md">
+                    <div className="p-1 flex items-center justify-center hover:bg-gray-200 dark:hover:bg-slate-700 rounded-md">
                       <Trash2
-                        //hover show name
-                        className={`w-4 h-4 cursor-pointer transition-all duration-300 
-                                                ${typeDataset === "seg" &&
-                            listSelectedRedToolIndex.has(
-                              index
-                            )
+                        className={`w-4 h-4 cursor-pointer transition-all duration-300 ${
+                          typeDataset === "seg" &&
+                          listSelectedRedToolIndex.has(index)
                             ? "text-red-500 hover:text-red-700"
                             : typeDataset === "blue" &&
-                              selectedIds.includes(
-                                index
-                              )
+                              selectedIds.includes(index)
                               ? "text-red-500 hover:text-red-700"
                               : typeDataset === "red"
                                 ? "text-red-500 hover:text-red-700"
                                 : "text-gray-500"
-
-                          } `}
+                        }`}
                         onClick={(e) => {
                           e.stopPropagation();
                           handleDeleteRedTool(label, index);
@@ -429,7 +469,7 @@ export default function AnnotationLayoutRight({
                   label?.points?.map((point: any, pointIndex: number) => (
                     <div
                       key={pointIndex}
-                      className="p-2 flex justify-center items-center"
+                      className="px-2 py-1 flex justify-center items-center text-xs"
                       style={{
                         animation:
                           labelStatus[index] === "move-up"
@@ -441,10 +481,10 @@ export default function AnnotationLayoutRight({
                           labelStatus[index] === "move-up" ? "none" : "block"
                       }}
                     >
-                      <span className="mr-6 font-size-13 items-center">
+                      <span className="mr-3">
                         x : {Number(point?.x).toFixed(2)}
                       </span>
-                      <span className="mr-6 font-size-13 items-center">
+                      <span>
                         y : {Number(point?.y).toFixed(2)}
                       </span>
                     </div>
@@ -452,7 +492,7 @@ export default function AnnotationLayoutRight({
                 ) : typeDataset === "blue" ? (
                   <div
                     key={index}
-                    className="p-2 flex justify-start items-center"
+                    className="px-2 py-1 flex flex-col items-start text-xs"
                     style={{
                       animation:
                         labelStatus[index] === "move-up"
@@ -463,27 +503,143 @@ export default function AnnotationLayoutRight({
                       display: labelStatus[index] === "move-up" ? "none" : "block"
                     }}
                   >
-                    <span className="mr-6 font-size-13 items-center">
-                      x : {Number(label?.x).toFixed(2)}
-                    </span>
-                    <span className="mr-6 font-size-13 items-center">
-                      y : {Number(label?.y).toFixed(2)}
-                    </span>
-
-                    <div className="flex flex-row justify-start">
-                      <span className="mr-6 font-size-13 items-center">
-                        w : {Number(label?.width).toFixed(2)}
-                      </span>
-                      <span className="mr-6 font-size-13 items-center">
-                        h : {Number(label?.height).toFixed(2)}
-                      </span>
+                    <div>
+                      <span className="mr-3">x : {Number(label?.x).toFixed(2)}</span>
+                      <span>y : {Number(label?.y).toFixed(2)}</span>
+                    </div>
+                    <div>
+                      <span className="mr-3">w : {Number(label?.width).toFixed(2)}</span>
+                      <span>h : {Number(label?.height).toFixed(2)}</span>
                     </div>
                   </div>
                 ) : null}
               </div>
             </div>
           ))}
+        </div>
       </div>
-    </ScrollArea>
+
+      {/* Section 3: Collapsible Sample Filter Panel (toggle bar anchored at bottom, aligned horizontally with Save/Delete bar) */}
+      <div className="shrink-0 border-t bg-white dark:bg-slate-900 flex flex-col">
+        {isFilterOpen && (
+          <div className="max-h-[36vh] overflow-y-auto p-2 flex flex-col gap-1 border-b">
+            {/* All */}
+            <div
+              className={filterRowClass(isFilterActive({ type: "all" }))}
+              onClick={() => handleToggleFilter({ type: "all" })}
+            >
+              <div className="flex items-center gap-2 min-w-0">
+                <Layers className="w-3.5 h-3.5 text-slate-500 shrink-0" />
+                <span className="truncate">All</span>
+              </div>
+              <span className="px-1.5 py-0.5 rounded bg-gray-200/80 dark:bg-slate-700 text-[11px] font-medium shrink-0">
+                {stats.total}
+              </span>
+            </div>
+
+            {/* Labeled */}
+            <div
+              className={filterRowClass(isFilterActive({ type: "labeled" }))}
+              onClick={() => handleToggleFilter({ type: "labeled" })}
+            >
+              <div className="flex items-center gap-2 min-w-0">
+                <CheckCircle2 className="w-3.5 h-3.5 text-green-600 shrink-0" />
+                <span className="truncate">Labeled</span>
+              </div>
+              <span className="px-1.5 py-0.5 rounded bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-300 text-[11px] font-medium shrink-0">
+                {stats.labeled}
+              </span>
+            </div>
+
+            {/* Unlabeled */}
+            <div
+              className={filterRowClass(isFilterActive({ type: "unlabeled" }))}
+              onClick={() => handleToggleFilter({ type: "unlabeled" })}
+            >
+              <div className="flex items-center gap-2 min-w-0">
+                <CircleDashed className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+                <span className="truncate">Unlabeled</span>
+              </div>
+              <span className="px-1.5 py-0.5 rounded bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300 text-[11px] font-medium shrink-0">
+                {stats.unlabeled}
+              </span>
+            </div>
+
+            {/* OK (0) */}
+            <div
+              className={filterRowClass(isFilterActive({ type: "ok" }))}
+              onClick={() => handleToggleFilter({ type: "ok" })}
+            >
+              <div className="flex items-center gap-2 min-w-0">
+                <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                <span className="truncate">OK (0)</span>
+              </div>
+              <span className="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300 text-[11px] font-medium shrink-0">
+                {stats.ok}
+              </span>
+            </div>
+
+            {/* Per-defect label counts */}
+            {tag && tag.length > 0 && (
+              <div className="border-t my-1 pt-1 flex flex-col gap-1">
+                {tag.map((tagItem: Tag, index: number) => {
+                  const target: ImageFilterMode = {
+                    type: "label",
+                    labelId: tagItem.id,
+                    labelName: tagItem.name,
+                  };
+                  const count = getLabeledImagesCount(tagItem.id);
+                  return (
+                    <div
+                      key={tagItem?.id ?? index}
+                      className={filterRowClass(isFilterActive(target))}
+                      onClick={() => handleToggleFilter(target)}
+                    >
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span
+                          className="w-3 h-3 rounded-full shrink-0 border border-black/10"
+                          style={{ backgroundColor: tagItem?.color }}
+                        />
+                        <span className="truncate">{tagItem?.name}</span>
+                      </div>
+                      <span className="px-1.5 py-0.5 rounded bg-gray-200/80 dark:bg-slate-700 text-[11px] font-medium shrink-0">
+                        {count}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Bottom toggle bar: stays aligned with Save/Delete footer bar and sits below the floating Settings button */}
+        <div
+          className="h-[49px] px-3 bg-gray-100 dark:bg-slate-900 flex flex-row justify-between items-center cursor-pointer select-none hover:bg-gray-200/80 dark:hover:bg-slate-800 transition-colors"
+          onClick={() => setIsFilterOpen((prev) => !prev)}
+          title="Click to show/hide Sample Filter"
+        >
+          <div className="flex items-center gap-1.5 min-w-0">
+            <Filter className="w-4 h-4 text-orange-500 shrink-0" />
+            <h2 className="text-sm font-semibold text-orange-500 truncate">
+              Sample Filter
+            </h2>
+            {imageFilter.type !== "all" && (
+              <span className="w-2 h-2 rounded-full bg-blue-500 shrink-0" />
+            )}
+          </div>
+          <div className="flex items-center gap-1 shrink-0 text-gray-600 dark:text-gray-300">
+            <span className="text-[11px] text-gray-500">
+              {stats.labeled}/{stats.total}
+            </span>
+            {isFilterOpen ? (
+              <ChevronDown className="w-4 h-4" />
+            ) : (
+              <ChevronUp className="w-4 h-4" />
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
   );
 }
