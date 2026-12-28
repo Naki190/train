@@ -587,6 +587,8 @@ export interface LabelToolbarConfig {
   setMode?: (mode: "None" | "draw" | "erase" | "wand") => void;
   brushSize?: number;
   setBrushSize?: (size: number) => void;
+  stabilizerEnabled?: boolean;
+  setStabilizerEnabled?: (enabled: boolean) => void;
   wandTolerance?: number;
   activeTagName?: string;
   activeTagColor?: string;
@@ -724,6 +726,26 @@ export const MaskToolbar: React.FC<MaskToolbarProps> = ({ maskState, labelToolba
                   </button>
                 </div>
               )}
+
+              {typeof labelToolbar.stabilizerEnabled === "boolean" &&
+                labelToolbar.setStabilizerEnabled && (
+                  <label
+                    title="Brush Stabilizer — Smooths hand jitter when drawing or erasing"
+                    className={`flex items-center gap-1.5 pl-1.5 pr-1.5 py-0.5 border-l border-gray-300 cursor-pointer select-none whitespace-nowrap transition-colors ${
+                      labelToolbar.stabilizerEnabled
+                        ? "text-blue-700 font-semibold"
+                        : "text-gray-600 hover:text-gray-800 font-medium"
+                    }`}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={labelToolbar.stabilizerEnabled}
+                      onChange={(e) => labelToolbar.setStabilizerEnabled?.(e.target.checked)}
+                      className="w-3.5 h-3.5 accent-blue-600 rounded cursor-pointer"
+                    />
+                    <span>Stabilizer</span>
+                  </label>
+                )}
             </>
           )}
 

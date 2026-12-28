@@ -34,6 +34,7 @@ interface SegStore {
     y: number;
   };
   maskSize: number;
+  stabilizerEnabled: boolean;
   showSettings: boolean;
   tagsSegTool: Tag[];
   mode: SegToolMode;
@@ -49,6 +50,7 @@ interface SegStore {
   setZoom: (zoom: number) => void;
   setStagePos: (stagePos: { x: number; y: number }) => void;
   setMaskSize: (maskSize: number) => void;
+  setStabilizerEnabled: (stabilizerEnabled: boolean) => void;
   setShowSettings: (showSettings: boolean) => void;
   setMode: (mode: SegToolMode) => void;
   setTagsSegTool: (tags: Tag[]) => void;
@@ -75,6 +77,7 @@ export const useSegStore = create<SegStore>()((set) => ({
     y: 0
   },
   maskSize: 10,
+  stabilizerEnabled: true,
   showSettings: false,
   tagsSegTool: [],
   mode: 'None',
@@ -90,6 +93,7 @@ export const useSegStore = create<SegStore>()((set) => ({
   setZoom: (zoom) => set({ zoom }),
   setStagePos: (stagePos) => set({ stagePos }),
   setMaskSize: (maskSize) => set({ maskSize }),
+  setStabilizerEnabled: (stabilizerEnabled) => set({ stabilizerEnabled }),
   setShowSettings: (showSettings) => set({ showSettings }),
   setMode: (mode) => set({ mode }),
   setTagsSegTool: (tags) => set({ tagsSegTool: tags }),

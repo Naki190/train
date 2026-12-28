@@ -14,9 +14,12 @@ import { MaskToolbar, useExclusionMask } from "./MaskToolbar";
 import { extractImagePixels } from "../../utils/mask-engine";
 import {
   DefectDims,
+  DefectDirtyRect,
   computeDefectDimensions,
+  drawDefectQuadraticCurve,
   drawDefectSegment,
   extractConnectedComponentsToMasks,
+  patchDefectOverlayCanvas,
   rasterizeMasksToLabelMap,
   renderDefectOverlayCanvas,
   runDefectMagicWandBFS,
@@ -42,6 +45,9 @@ const FreeDraw: React.FC<FreeDrawProps> = ({ imageUrl }) => {
   const [labelWandTolerance, setLabelWandTolerance] = useState<number>(0);
 
   const lastDefectGridPtRef = useRef<{ gx: number; gy: number } | null>(null);
+  const stabilizedPtRef = useRef<{ gx: number; gy: number } | null>(null);
+  const prevMidPtRef = useRef<{ gx: number; gy: number } | null>(null);
+  const defectOverlayImageRef = useRef<Konva.Image | null>(null);
   const defectLineStartRef = useRef<{ x: number; y: number } | null>(null);
   const wandSeedGridRef = useRef<{ gx: number; gy: number } | null>(null);
   const wandBaseMapRef = useRef<Uint16Array | null>(null);
@@ -67,6 +73,7 @@ const FreeDraw: React.FC<FreeDrawProps> = ({ imageUrl }) => {
     zoom, setZoom,
     stagePos, setStagePos,
     maskSize, setMaskSize,
+    stabilizerEnabled, setStabilizerEnabled,
     showSettings, setShowSettings,
     tagsSegTool,
     mode, setMode,
@@ -147,6 +154,31 @@ const FreeDraw: React.FC<FreeDrawProps> = ({ imageUrl }) => {
       setDefectOverlayCanvas(clone);
     },
     [defectDims, imageSegTool, selectedMaskId]
+  );
+
+  /** Fast 60fps dirty-rect repaint directly onto the live Konva overlay canvas during drag. */
+  const patchLiveDefectOverlay = useCallback(
+    (dirty: DefectDirtyRect) => {
+      const activeBuf = labelMapRef.current;
+      if (!activeBuf || defectDims.width <= 0 || defectDims.height <= 0) return;
+
+      let canvas = defectOverlayCanvas;
+      if (!canvas || canvas.width !== defectDims.width || canvas.height !== defectDims.height) {
+        repaintDefectOverlay(activeBuf, defectDims);
+        return;
+      }
+
+      patchDefectOverlayCanvas(
+        canvas,
+        activeBuf,
+        tagByCodeRef.current,
+        defectDims.width,
+        defectDims.height,
+        dirty
+      );
+      defectOverlayImageRef.current?.getLayer()?.batchDraw();
+    },
+    [defectDims, defectOverlayCanvas, repaintDefectOverlay]
   );
 
   /** Resolve or allocate a numeric code for the currently selected Tag. */
@@ -559,12 +591,14 @@ const FreeDraw: React.FC<FreeDrawProps> = ({ imageUrl }) => {
 
     const { gx, gy } = stageToGrid(mouseX, mouseY, imageSegTool, defectDims);
     lastDefectGridPtRef.current = { gx, gy };
+    stabilizedPtRef.current = { gx, gy };
+    prevMidPtRef.current = { gx, gy };
     const radiusGrid = getGridBrushDiameter() / 2;
 
     if (mode === "draw") {
       const code = getActiveTagCode();
       if (code === 0) return;
-      stampDefectCircle(
+      const dirty = stampDefectCircle(
         labelMapRef.current,
         defectDims.width,
         defectDims.height,
@@ -574,9 +608,9 @@ const FreeDraw: React.FC<FreeDrawProps> = ({ imageUrl }) => {
         code,
         maskState.isMaskedAtNormalized
       );
-      repaintDefectOverlay(labelMapRef.current, defectDims);
+      patchLiveDefectOverlay(dirty);
     } else if (mode === "erase") {
-      stampDefectCircle(
+      const dirty = stampDefectCircle(
         labelMapRef.current,
         defectDims.width,
         defectDims.height,
@@ -585,7 +619,7 @@ const FreeDraw: React.FC<FreeDrawProps> = ({ imageUrl }) => {
         radiusGrid,
         0
       );
-      repaintDefectOverlay(labelMapRef.current, defectDims);
+      patchLiveDefectOverlay(dirty);
     }
   };
 
@@ -659,40 +693,90 @@ const FreeDraw: React.FC<FreeDrawProps> = ({ imageUrl }) => {
       return;
     }
 
-    const curGrid = stageToGrid(clampedX, clampedY, imageSegTool, defectDims);
-    const prevGrid = lastDefectGridPtRef.current || curGrid;
-    lastDefectGridPtRef.current = curGrid;
+    const rawGrid = stageToGrid(clampedX, clampedY, imageSegTool, defectDims);
+    const prevStab = stabilizedPtRef.current || lastDefectGridPtRef.current || rawGrid;
+    const prevMid = prevMidPtRef.current || prevStab;
     const diameterGrid = getGridBrushDiameter();
+
+    let nextPt = rawGrid;
+    if (stabilizerEnabled) {
+      // Adaptive EMA: smoother on slow careful tracing, responsive on fast sweeps
+      const dist = Math.hypot(rawGrid.gx - prevStab.gx, rawGrid.gy - prevStab.gy);
+      if (dist < 0.35) return;
+      const alpha = Math.min(0.65, 0.32 + dist * 0.014);
+      nextPt = {
+        gx: prevStab.gx + (rawGrid.gx - prevStab.gx) * alpha,
+        gy: prevStab.gy + (rawGrid.gy - prevStab.gy) * alpha,
+      };
+    }
+
+    const nextMid = {
+      gx: (prevStab.gx + nextPt.gx) * 0.5,
+      gy: (prevStab.gy + nextPt.gy) * 0.5,
+    };
+
+    lastDefectGridPtRef.current = rawGrid;
+    stabilizedPtRef.current = nextPt;
+    prevMidPtRef.current = nextMid;
 
     if (mode === "draw") {
       const code = getActiveTagCode();
       if (code === 0) return;
-      drawDefectSegment(
-        labelMapRef.current,
-        defectDims.width,
-        defectDims.height,
-        prevGrid.gx,
-        prevGrid.gy,
-        curGrid.gx,
-        curGrid.gy,
-        diameterGrid,
-        code,
-        maskState.isMaskedAtNormalized
-      );
-      repaintDefectOverlay(labelMapRef.current, defectDims);
+      const dirty = stabilizerEnabled
+        ? drawDefectQuadraticCurve(
+            labelMapRef.current,
+            defectDims.width,
+            defectDims.height,
+            prevMid.gx,
+            prevMid.gy,
+            prevStab.gx,
+            prevStab.gy,
+            nextMid.gx,
+            nextMid.gy,
+            diameterGrid,
+            code,
+            maskState.isMaskedAtNormalized
+          )
+        : drawDefectSegment(
+            labelMapRef.current,
+            defectDims.width,
+            defectDims.height,
+            prevStab.gx,
+            prevStab.gy,
+            nextPt.gx,
+            nextPt.gy,
+            diameterGrid,
+            code,
+            maskState.isMaskedAtNormalized
+          );
+      patchLiveDefectOverlay(dirty);
     } else if (mode === "erase") {
-      drawDefectSegment(
-        labelMapRef.current,
-        defectDims.width,
-        defectDims.height,
-        prevGrid.gx,
-        prevGrid.gy,
-        curGrid.gx,
-        curGrid.gy,
-        diameterGrid,
-        0
-      );
-      repaintDefectOverlay(labelMapRef.current, defectDims);
+      const dirty = stabilizerEnabled
+        ? drawDefectQuadraticCurve(
+            labelMapRef.current,
+            defectDims.width,
+            defectDims.height,
+            prevMid.gx,
+            prevMid.gy,
+            prevStab.gx,
+            prevStab.gy,
+            nextMid.gx,
+            nextMid.gy,
+            diameterGrid,
+            0
+          )
+        : drawDefectSegment(
+            labelMapRef.current,
+            defectDims.width,
+            defectDims.height,
+            prevStab.gx,
+            prevStab.gy,
+            nextPt.gx,
+            nextPt.gy,
+            diameterGrid,
+            0
+          );
+      patchLiveDefectOverlay(dirty);
     }
   };
 
@@ -757,6 +841,43 @@ const FreeDraw: React.FC<FreeDrawProps> = ({ imageUrl }) => {
         defectLineStartRef.current = null;
         setDefectPreviewLine(null);
       }
+
+      if (stabilizerEnabled && !defectLineStartRef.current && prevMidPtRef.current && stabilizedPtRef.current && (mode === "draw" || mode === "erase")) {
+        const tailEnd = stabilizedPtRef.current;
+        const tailStart = prevMidPtRef.current;
+        const diameterGrid = getGridBrushDiameter();
+        if (mode === "draw") {
+          const code = getActiveTagCode();
+          if (code > 0) {
+            drawDefectSegment(
+              labelMapRef.current,
+              defectDims.width,
+              defectDims.height,
+              tailStart.gx,
+              tailStart.gy,
+              tailEnd.gx,
+              tailEnd.gy,
+              diameterGrid,
+              code,
+              maskState.isMaskedAtNormalized
+            );
+          }
+        } else {
+          drawDefectSegment(
+            labelMapRef.current,
+            defectDims.width,
+            defectDims.height,
+            tailStart.gx,
+            tailStart.gy,
+            tailEnd.gx,
+            tailEnd.gy,
+            diameterGrid,
+            0
+          );
+        }
+      }
+      stabilizedPtRef.current = null;
+      prevMidPtRef.current = null;
 
       // Extract merged connected components (1 contiguous defect = 1 Annotation) and push history
       commitLabelMapToStore(true);
@@ -839,6 +960,8 @@ const FreeDraw: React.FC<FreeDrawProps> = ({ imageUrl }) => {
           },
           brushSize: maskSize,
           setBrushSize: setMaskSize,
+          stabilizerEnabled,
+          setStabilizerEnabled,
           wandTolerance: labelWandTolerance,
           activeTagName: tagsSegTool[selectedTag]?.name,
           activeTagColor,
@@ -1019,6 +1142,7 @@ const FreeDraw: React.FC<FreeDrawProps> = ({ imageUrl }) => {
           {/* Unified 60fps Raster Defect Overlay (zero alpha-stacking, crisp contours) */}
           {showOriginalImage && defectOverlayCanvas && (
             <Image
+              ref={defectOverlayImageRef}
               image={defectOverlayCanvas}
               x={imageSegTool.x}
               y={imageSegTool.y}

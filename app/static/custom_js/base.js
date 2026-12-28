@@ -431,6 +431,9 @@ function updateTable_tools() {
     })
 }
 function updateTable_demo() {
+  if (typeof window.refreshDemoToolsTable === 'function') {
+    return window.refreshDemoToolsTable();
+  }
   fetch('/tool_manager/get_all_tools')
     .then((response) => response.json())
     .then((data) => {

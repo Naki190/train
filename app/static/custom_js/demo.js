@@ -1,8 +1,82 @@
+// Batch test image queue & Tool Manager state
+var demoImageQueue = [];
+var demoCurrentIndex = -1;
+var demoRequestSeq = 0;
+var demoResultCache = new Map();
+var DEMO_CACHE_LIMIT = 40;
+var allToolsData = [];
+
+function isSupportedImageFile(file) {
+  if (!file) return false;
+  if (file.type && file.type.startsWith("image/")) return true;
+  return /\.(png|jpe?g|bmp|webp|tif|tiff)$/i.test(file.name || "");
+}
+
+function setOutputText(text) {
+  const el = document.getElementById("output-detail");
+  if (!el) return;
+  el.value = text || "";
+  el.innerText = text || "";
+}
+
+function updateDemoNavUI() {
+  const prevBtn = document.getElementById("demo_prev_btn");
+  const nextBtn = document.getElementById("demo_next_btn");
+  const clearBtn = document.getElementById("demo_clear_btn");
+  const counterEl = document.getElementById("demo_nav_counter");
+  const filenameEl = document.getElementById("demo_nav_filename");
+  const infoEl = document.getElementById("demo_nav_info");
+
+  const total = demoImageQueue.length;
+  if (total === 0 || demoCurrentIndex < 0) {
+    if (prevBtn) prevBtn.disabled = true;
+    if (nextBtn) nextBtn.disabled = true;
+    if (clearBtn) clearBtn.classList.add("d-none");
+    if (counterEl) counterEl.textContent = "0 / 0";
+    if (filenameEl) filenameEl.textContent = "Drop images or folder to test";
+    if (infoEl) infoEl.title = "Click image or drag & drop multiple images / folder";
+    return;
+  }
+
+  const currentFile = demoImageQueue[demoCurrentIndex];
+  if (prevBtn) prevBtn.disabled = demoCurrentIndex <= 0;
+  if (nextBtn) nextBtn.disabled = demoCurrentIndex >= total - 1;
+  if (clearBtn) clearBtn.classList.remove("d-none");
+  if (counterEl) counterEl.textContent = `${demoCurrentIndex + 1} / ${total}`;
+  if (filenameEl) filenameEl.textContent = currentFile ? currentFile.name : "";
+  if (infoEl) infoEl.title = currentFile ? currentFile.name : "";
+}
+
+function updateInferBadge(ms) {
+  const badge = document.getElementById("demo_infer_time");
+  if (!badge) return;
+  if (typeof ms === "number" && !Number.isNaN(ms)) {
+    badge.textContent = `${Math.round(ms)} ms`;
+    badge.classList.remove("d-none");
+  } else {
+    badge.textContent = "";
+    badge.classList.add("d-none");
+  }
+}
+
 function clear_demo() {
+  demoRequestSeq++;
+  demoImageQueue = [];
+  demoCurrentIndex = -1;
+  demoResultCache.clear();
   document.getElementById("image_input").src = "assets/images/upload.png";
   document.getElementById("image_output").src = "assets/images/no_image.png";
-  document.getElementById("output-detail").innerText = "";
+  setOutputText("");
+  updateInferBadge(null);
+  updateDemoNavUI();
 }
+
+function clear_demo_output_only() {
+  document.getElementById("image_output").src = "assets/images/no_image.png";
+  setOutputText("");
+  updateInferBadge(null);
+}
+
 function click_image_output() {
   document
     .getElementById("image_output")
@@ -27,6 +101,7 @@ function click_image_output() {
         });
     });
 }
+
 function createActionButtons_demo(cell) {
   const status = cell.getRow().getData().status;
   var buttons = [];
@@ -91,10 +166,10 @@ var table_demo = new Tabulator("#statusTable_demo", {
       title: "Created At",
       field: "created_at",
       hozAlign: "center",
-      formatter: function(cell) {
-        const date = new Date(cell.getValue())
-        return date.toLocaleString()
-      }
+      formatter: function (cell) {
+        const date = new Date(cell.getValue());
+        return date.toLocaleString();
+      },
     },
     {
       title: "Action",
@@ -159,44 +234,143 @@ table_demo.on("cellEdited", function (cell) {
         showConfirmButton: true,
       });
     });
-  updateTable_demo();
+  refreshDemoToolsTable();
 });
+
+// Load a batch of one or many image files into the demo queue
+function loadDemoImageBatch(fileList) {
+  const images = Array.from(fileList || [])
+    .filter(isSupportedImageFile)
+    .sort((a, b) =>
+      (a.name || "").localeCompare(b.name || "", undefined, {
+        numeric: true,
+        sensitivity: "base",
+      })
+    );
+
+  if (images.length === 0) {
+    Swal.fire({
+      title: "No Images Found",
+      text: "Please select or drop valid image files (.png, .jpg, .bmp, .webp).",
+      type: "warning",
+      showConfirmButton: true,
+    });
+    return;
+  }
+
+  demoImageQueue = images;
+  demoCurrentIndex = 0;
+  demoResultCache.clear();
+  updateDemoNavUI();
+  runDemoAtIndex(0);
+}
+
+function runDemoAtIndex(index) {
+  if (index < 0 || index >= demoImageQueue.length) return;
+  demoCurrentIndex = index;
+  updateDemoNavUI();
+
+  const file = demoImageQueue[index];
+  const tool_name = document.getElementById("tool_names").value;
+
+  if (!tool_name) {
+    Swal.fire({
+      title: "No Tool Open",
+      text: "Please open an AI Tool in Tool Manager first.",
+      type: "warning",
+      showConfirmButton: true,
+    });
+    return;
+  }
+
+  const cacheKey = `${tool_name}::${index}`;
+  if (demoResultCache.has(cacheKey)) {
+    const cached = demoResultCache.get(cacheKey);
+    document.getElementById("image_input").src = cached.inputBase64;
+    document.getElementById("image_output").src = cached.outputSrc;
+    setOutputText(cached.resultText);
+    updateInferBadge(cached.elapsedMs);
+    return;
+  }
+
+  const reqId = ++demoRequestSeq;
+  processImageFile(file, tool_name, cacheKey, reqId);
+}
+
+function goPrevDemoImage() {
+  if (demoCurrentIndex > 0) {
+    runDemoAtIndex(demoCurrentIndex - 1);
+  }
+}
+
+function goNextDemoImage() {
+  if (demoCurrentIndex >= 0 && demoCurrentIndex < demoImageQueue.length - 1) {
+    runDemoAtIndex(demoCurrentIndex + 1);
+  }
+}
+
+// Click Upload Image to select one or multiple images
 document.getElementById("image_input").addEventListener("click", function () {
   var fileInput = document.createElement("input");
   fileInput.type = "file";
   fileInput.accept = "image/*";
+  fileInput.multiple = true;
   fileInput.onchange = function (event) {
-    var file = event.target.files[0];
-    processImageFile(file);
+    if (event.target.files && event.target.files.length > 0) {
+      loadDemoImageBatch(event.target.files);
+    }
   };
   fileInput.click();
 });
 
-// Process the image file and send it to the server
-function processImageFile(file) {
+// Process a single image file and send it to the server
+function processImageFile(file, tool_name, cacheKey, reqId) {
+  if (!file) return;
+  const activeTool = tool_name || document.getElementById("tool_names").value;
   var reader = new FileReader();
   reader.onload = function (e) {
+    if (reqId !== undefined && reqId !== demoRequestSeq) return;
     const base64 = e.target.result;
-    const tool_name = document.getElementById("tool_names").value;
+    // Show input preview immediately while inference runs
+    document.getElementById("image_input").src = base64;
+
     const overlay = document.getElementById("overlay2");
-    overlay.style.display = "flex";
+    if (overlay) overlay.style.display = "flex";
+    const t0 = performance.now();
+
     fetch("/tool_manager/demo", {
       method: "POST",
-      body: JSON.stringify({ tool_name: tool_name, image_base64: base64 }),
+      body: JSON.stringify({ tool_name: activeTool, image_base64: base64 }),
       headers: {
         "Content-Type": "application/json",
       },
     })
       .then((response) => response.json())
       .then((data) => {
+        if (overlay) overlay.style.display = "none";
+        if (reqId !== undefined && reqId !== demoRequestSeq) return;
+
         if (data.status) {
-          const image_base64 = data.data.image_base64;
+          const elapsedMs = performance.now() - t0;
+          const outputSrc = "data:image/jpeg;base64," + data.data.image_base64;
           const result_text = data.data.result_text;
           document.getElementById("image_input").src = base64;
-          document.getElementById("image_output").src =
-            "data:image/jpeg;base64," + image_base64;
-          document.getElementById("output-detail").innerText = result_text;
-          overlay.style.display = "none";
+          document.getElementById("image_output").src = outputSrc;
+          setOutputText(result_text);
+          updateInferBadge(elapsedMs);
+
+          if (cacheKey) {
+            if (demoResultCache.size >= DEMO_CACHE_LIMIT) {
+              const firstKey = demoResultCache.keys().next().value;
+              demoResultCache.delete(firstKey);
+            }
+            demoResultCache.set(cacheKey, {
+              inputBase64: base64,
+              outputSrc: outputSrc,
+              resultText: result_text,
+              elapsedMs: elapsedMs,
+            });
+          }
         } else {
           Swal.fire({
             title: "Error",
@@ -204,117 +378,225 @@ function processImageFile(file) {
             type: "error",
             showConfirmButton: true,
           });
-          clear_demo();
-          overlay.style.display = "none";
+          clear_demo_output_only();
         }
       })
-      .catch((error) => console.error("Error demo:", error));
+      .catch((error) => {
+        if (overlay) overlay.style.display = "none";
+        console.error("Error demo:", error);
+      });
   };
   reader.readAsDataURL(file);
 }
 
-// Add drag and drop event handlers
-function setupDragAndDrop() {
-  const imageInput = document.getElementById("image_input");
-  
-  // Prevent default behavior for all drag events
-  ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(eventName => {
-    imageInput.addEventListener(eventName, preventDefaults, false);
+// Recursively collect image files from dropped folders/files
+function collectFilesFromEntry(entry) {
+  return new Promise((resolve) => {
+    if (!entry) {
+      resolve([]);
+      return;
+    }
+    if (entry.isFile) {
+      entry.file(
+        (file) => resolve(isSupportedImageFile(file) ? [file] : []),
+        () => resolve([])
+      );
+    } else if (entry.isDirectory) {
+      const reader = entry.createReader();
+      const allEntries = [];
+      const readBatch = () => {
+        reader.readEntries(
+          async (entries) => {
+            if (!entries || entries.length === 0) {
+              const nested = await Promise.all(allEntries.map(collectFilesFromEntry));
+              resolve(nested.flat());
+            } else {
+              allEntries.push(...entries);
+              readBatch();
+            }
+          },
+          () => resolve([])
+        );
+      };
+      readBatch();
+    } else {
+      resolve([]);
+    }
   });
-  
+}
+
+// Add drag and drop event handlers (supports multi-file & whole-folder drops)
+function setupDragAndDrop() {
+  const dropTarget = document.getElementById("demo_dropzone") || document.getElementById("image_input");
+  if (!dropTarget) return;
+
+  ["dragenter", "dragover", "dragleave", "drop"].forEach((eventName) => {
+    dropTarget.addEventListener(eventName, preventDefaults, false);
+  });
+
   function preventDefaults(e) {
     e.preventDefault();
     e.stopPropagation();
   }
-  
-  // Add visual feedback when dragging over the drop area
-  ['dragenter', 'dragover'].forEach(eventName => {
-    imageInput.addEventListener(eventName, highlight, false);
+
+  ["dragenter", "dragover"].forEach((eventName) => {
+    dropTarget.addEventListener(eventName, highlight, false);
   });
-  
-  ['dragleave', 'drop'].forEach(eventName => {
-    imageInput.addEventListener(eventName, unhighlight, false);
+
+  ["dragleave", "drop"].forEach((eventName) => {
+    dropTarget.addEventListener(eventName, unhighlight, false);
   });
-  
+
   function highlight() {
-    imageInput.classList.add('drag-over');
+    dropTarget.classList.add("drag-over");
   }
-  
+
   function unhighlight() {
-    imageInput.classList.remove('drag-over');
+    dropTarget.classList.remove("drag-over");
   }
-  
-  // Handle the dropped files
-  imageInput.addEventListener('drop', handleDrop, false);
-  
-  function handleDrop(e) {
+
+  dropTarget.addEventListener("drop", handleDrop, false);
+
+  async function handleDrop(e) {
     const dt = e.dataTransfer;
-    const files = dt.files;
-    
-    if (files.length > 0) {
-      processImageFile(files[0]);
+    if (!dt) return;
+
+    // Support dropping folders or mixed files/folders via webkitGetAsEntry
+    if (dt.items && dt.items.length > 0 && typeof dt.items[0].webkitGetAsEntry === "function") {
+      const entries = [];
+      for (let i = 0; i < dt.items.length; i++) {
+        const entry = dt.items[i].webkitGetAsEntry();
+        if (entry) entries.push(entry);
+      }
+      if (entries.length > 0) {
+        const collected = (await Promise.all(entries.map(collectFilesFromEntry))).flat();
+        if (collected.length > 0) {
+          loadDemoImageBatch(collected);
+          return;
+        }
+      }
+    }
+
+    if (dt.files && dt.files.length > 0) {
+      loadDemoImageBatch(dt.files);
     }
   }
 }
 
-function updateTable_demo() {
+// Populate Tool Manager project filter dropdown from loaded tools
+function populateProjectFilter(tools) {
+  const select = document.getElementById("project_filter_demo");
+  if (!select) return;
+
+  const prevValue = select.value;
+  const counts = new Map();
+  (tools || []).forEach((tool) => {
+    const pname = (tool.project_name || "").trim();
+    if (!pname) return;
+    counts.set(pname, (counts.get(pname) || 0) + 1);
+  });
+
+  const sortedProjects = Array.from(counts.keys()).sort((a, b) =>
+    a.localeCompare(b, undefined, { numeric: true, sensitivity: "base" })
+  );
+
+  select.innerHTML = "";
+  const allOpt = document.createElement("option");
+  allOpt.value = "";
+  allOpt.textContent = `All Projects (${(tools || []).length})`;
+  select.appendChild(allOpt);
+
+  sortedProjects.forEach((pname) => {
+    const opt = document.createElement("option");
+    opt.value = pname;
+    opt.textContent = `${pname} (${counts.get(pname)})`;
+    select.appendChild(opt);
+  });
+
+  if (prevValue && counts.has(prevValue)) {
+    select.value = prevValue;
+  } else {
+    select.value = "";
+  }
+}
+
+function applyToolTableFilters() {
+  const searchEl = document.getElementById("search_input_demo");
+  const projectEl = document.getElementById("project_filter_demo");
+  const keyword = (searchEl ? searchEl.value : "").trim().toLowerCase();
+  const selectedProject = projectEl ? projectEl.value : "";
+
+  const filteredData = allToolsData.filter((tool) => {
+    if (selectedProject && tool.project_name !== selectedProject) {
+      return false;
+    }
+    if (!keyword) return true;
+    return (
+      (tool.tool_name || "").toLowerCase().includes(keyword) ||
+      (tool.project_name || "").toLowerCase().includes(keyword) ||
+      (tool.tool_type || "").toLowerCase().includes(keyword) ||
+      (tool.training_name || "").toLowerCase().includes(keyword)
+    );
+  });
+
+  table_demo.replaceData(filteredData);
+}
+
+function refreshDemoToolsTable() {
   fetch("/tool_manager/get_all_tools")
     .then((response) => response.json())
     .then((data) => {
+      const tools = (data && data.data && data.data.tools) || [];
+      allToolsData = tools;
+
       var tool_names = document.getElementById("tool_names");
+      const prevSelectedTool = tool_names.value;
       tool_names.innerHTML = "";
-      data.data.tools.forEach((tool) => {
+      let prevStillAvailable = false;
+      tools.forEach((tool) => {
         if (tool.status) {
           var option = document.createElement("option");
           option.value = tool.tool_name;
           option.text = tool.tool_name;
           tool_names.appendChild(option);
+          if (tool.tool_name === prevSelectedTool) {
+            prevStillAvailable = true;
+          }
         }
       });
-      const keyword = document
-        .getElementById("search_input_demo")
-        .value.toLowerCase();
-      const filteredData = data.data.tools.filter(
-        (status) =>
-          status.tool_name.toLowerCase().includes(keyword) ||
-          status.project_name.toLowerCase().includes(keyword) ||
-          status.tool_type.toLowerCase().includes(keyword)
-      );
-      table_demo.replaceData(filteredData);
+      if (prevStillAvailable) {
+        tool_names.value = prevSelectedTool;
+      }
+
+      populateProjectFilter(tools);
+      applyToolTableFilters();
     })
     .catch((error) => console.error("Error fetching status:", error));
 }
+window.refreshDemoToolsTable = refreshDemoToolsTable;
 
 function create_search_demo_table() {
-  let check_backspace = false;
-  document
-    .getElementById("search_input_demo")
-    .addEventListener("keydown", function (event) {
-      if (event.key === "Backspace") {
-        check_backspace = true;
-      }
+  const searchInput = document.getElementById("search_input_demo");
+  if (searchInput) {
+    searchInput.addEventListener("input", function () {
+      applyToolTableFilters();
     });
-  document
-    .getElementById("search_input_demo")
-    .addEventListener("input", function (event) {
-      const keyword = event.target.value.toLowerCase();
-      if (keyword === "" || check_backspace) {
-        updateTable_demo();
-        check_backspace = false;
-      }
-      const filteredData = table_demo
-        .getData()
-        .filter(
-          (status) =>
-            status.tool_name.toLowerCase().includes(keyword) ||
-            status.project_name.toLowerCase().includes(keyword) ||
-            status.tool_type.toLowerCase().includes(keyword)
-        );
-      table_demo.replaceData(filteredData);
+  }
+  const projectFilter = document.getElementById("project_filter_demo");
+  if (projectFilter) {
+    projectFilter.addEventListener("change", function () {
+      applyToolTableFilters();
     });
+  }
 }
+
 document.getElementById("tool_names").addEventListener("change", function () {
-  clear_demo();
+  demoResultCache.clear();
+  if (demoImageQueue.length > 0 && demoCurrentIndex >= 0) {
+    runDemoAtIndex(demoCurrentIndex);
+  } else {
+    clear_demo();
+  }
 });
 
 function stop_demo(toolName) {
@@ -334,7 +616,7 @@ function stop_demo(toolName) {
           type: "success",
           showConfirmButton: true,
         });
-        updateTable_demo();
+        refreshDemoToolsTable();
       } else {
         Swal.fire({
           title: "Error",
@@ -488,7 +770,7 @@ async function show_register_tool_modal() {
       upload_tool_button
     );
 
-    clonedButton.addEventListener("click", async function (event) {
+    clonedButton.addEventListener("click", async function () {
       const project_name = document.getElementById("project_name").value;
       const tool_name = document.getElementById("tool_name").value;
       const tool_file = document.getElementById("tool_file").files[0];
@@ -525,7 +807,7 @@ async function show_register_tool_modal() {
           type: "success",
           showConfirmButton: true,
         });
-        updateTable_demo();
+        refreshDemoToolsTable();
         $(".register-tool-modal").modal("hide");
       } else {
         Swal.fire({
@@ -538,10 +820,52 @@ async function show_register_tool_modal() {
     });
   }
 }
+
 document.addEventListener("DOMContentLoaded", function () {
-  updateTable_demo();
+  refreshDemoToolsTable();
   click_image_output();
   setupDragAndDrop();
+
+  const prevBtn = document.getElementById("demo_prev_btn");
+  if (prevBtn) prevBtn.addEventListener("click", goPrevDemoImage);
+
+  const nextBtn = document.getElementById("demo_next_btn");
+  if (nextBtn) nextBtn.addEventListener("click", goNextDemoImage);
+
+  const clearBtn = document.getElementById("demo_clear_btn");
+  if (clearBtn) clearBtn.addEventListener("click", clear_demo);
+
+  const folderBtn = document.getElementById("demo_upload_folder_btn");
+  if (folderBtn) {
+    folderBtn.addEventListener("click", function () {
+      const dirInput = document.createElement("input");
+      dirInput.type = "file";
+      dirInput.multiple = true;
+      dirInput.setAttribute("webkitdirectory", "");
+      dirInput.setAttribute("directory", "");
+      dirInput.onchange = function (event) {
+        if (event.target.files && event.target.files.length > 0) {
+          loadDemoImageBatch(event.target.files);
+        }
+      };
+      dirInput.click();
+    });
+  }
+
+  // Left / Right arrow shortcuts to step through loaded demo images
+  document.addEventListener("keydown", function (e) {
+    if (demoImageQueue.length <= 1) return;
+    const tag = (document.activeElement && document.activeElement.tagName) || "";
+    if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+    if (e.key === "ArrowLeft") {
+      e.preventDefault();
+      goPrevDemoImage();
+    } else if (e.key === "ArrowRight") {
+      e.preventDefault();
+      goNextDemoImage();
+    }
+  });
+
   const registerToolIcon = document.getElementById("register-tools");
   if (registerToolIcon) {
     registerToolIcon.addEventListener("click", function () {

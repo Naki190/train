@@ -24,7 +24,7 @@ AI Train tổ chức các bài toán kiểm tra ngoại quan công nghiệp thà
 
 Giao diện gán nhãn bằng React + TypeScript được thiết kế tối ưu tốc độ thao tác cho kỹ sư QC/AOI:
 
-- **Bộ công cụ vẽ & tinh chỉnh chính xác:** Hỗ trợ **Polygon**, **Brush** (cọ vẽ mượt có vòng ngắm khớp tâm 1:1 theo pixel), **Magic Wand** (chọn nhanh vùng lỗi theo độ tương đồng màu/sáng giống Masking), và **Eraser** (tẩy chính xác tại điểm đặt chuột, không lệch tâm).
+- **Bộ công cụ vẽ & tinh chỉnh chính xác:** Hỗ trợ **Polygon**, **Brush** độ phân giải cao (`1280px`, vẽ lại theo vùng dirty-rect giữ 60 FPS, nội suy cong Quadratic Bezier, tùy chọn bật/tắt **`Stabilizer`** chống rung tay trên thanh công cụ và vòng ngắm khớp tâm 1:1), **Magic Wand** (chọn nhanh vùng lỗi theo độ tương đồng màu/sáng giống Masking), và **Eraser** (tẩy chính xác tại điểm đặt chuột, không lệch tâm).
 - **Tự động gộp vùng lỗi liền kề (Connected-Component Merging):** Các nét vẽ đè nhau hoặc nằm liền kề cùng một loại lỗi được tự động gộp thành **1 annotation duy nhất** (hỗ trợ cả đa nhãn trên RedTool và xử lý `MORPH_CLOSE` + `RETR_EXTERNAL` khi sinh mask huấn luyện), tránh tình trạng model runtime bị vỡ thành nhiều khung detect nhỏ sát nhau.
 - **Khung lọc mẫu (`Sample Filter`) ẩn/hiện & thống kê live:** Hiển thị số lượng ảnh theo thời gian thực cho **All**, **Labeled**, **Unlabeled**, **OK (0)** và **từng loại lỗi**; click vào từng mục để lọc nhanh danh sách ảnh bên trái mà không cần cuộn tìm, hỗ trợ ẩn/hiện gọn ngang hàng thanh Save/Delete.
 - **Phím tắt tăng tốc thao tác:** Thay đổi kích thước cọ nhanh bằng `Alt + Cuộn chuột`; giữ `Shift` để vẽ hoặc tẩy theo đường thẳng chính xác trên các cạnh linh kiện; nhấn `0` để đánh dấu ảnh OK.
@@ -40,7 +40,7 @@ Giao diện gán nhãn bằng React + TypeScript được thiết kế tối ưu
 
 - **Quản lý tập trung:** Hệ thống backend FastAPI kết hợp SQLite (`sqlite.db`, `task.db`) quản lý trọn vẹn Dự án (Project), Tập dữ liệu (Dataset), Nhãn (Annotation), Hàng đợi huấn luyện (`TrainingManager`) và Giám sát tài nguyên GPU/CPU (`ResourceManager`).
 - **Xây dựng luồng xử lý ảnh (`ImageProcessorWorkflow`):** Cung cấp giao diện tại `/custom_workflow` để ghép nối nhiều bước xử lý ảnh và mô hình AI thành pipeline hoàn chỉnh.
-- **Chạy thử & Kiểm chứng nhanh:** Hỗ trợ mở/dừng tool inference (`open_tool`, `stop_tool`), chạy demo và dự đoán trực tiếp trên ảnh mẫu (`demo_tool`, `predict_tool`, `predict_cv_tool`).
+- **Chạy thử & Kiểm chứng nhanh (`AI Tool`):** Hỗ trợ mở/dừng tool inference (`open_tool`, `stop_tool`), lọc danh sách tool theo **Project** ngay trong Tool Manager, và chạy **Tool Demo** theo lô ảnh (kéo thả nhiều ảnh hoặc cả thư mục, chuyển ảnh nhanh bằng nút **Prev/Next** hoặc phím `←`/`→`, đo thời gian suy luận `ms` và tự động chạy lại khi đổi tool).
 
 ### 1.5. Tương thích phần cứng đa nền tảng GPU (`ai_src/device_utils.py`)
 
